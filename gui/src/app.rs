@@ -1449,7 +1449,12 @@ impl eframe::App for App {
         if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        ctx.request_repaint_after(Duration::from_millis(120));
+        let visible = ctx.input(|input| input.viewport().visible().unwrap_or(true));
+        ctx.request_repaint_after(if visible {
+            Duration::from_millis(120)
+        } else {
+            Duration::from_secs(1)
+        });
 
         let rect = ui.max_rect();
         ui.painter().rect_filled(rect, CornerRadius::ZERO, Pal::BG);

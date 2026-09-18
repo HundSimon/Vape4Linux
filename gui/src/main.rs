@@ -15,11 +15,41 @@ mod theme;
 mod ui;
 mod util;
 
+/// Hyprland can suspend an off-workspace Wayland surface while Glow is in an
+/// EGL buffer swap.  That also stops winit from answering xdg-shell pings, so
+/// Hyprland presents a false "Application Not Responding" dialog even though
+/// the launcher has no blocked application work.  XWayland does not use that
+/// suspended-surface path.
+///
+/// Keep an explicit winit backend choice authoritative for debugging and for
+/// users who deliberately want native Wayland.
+#[cfg(target_os = "linux")]
+fn select_window_backend() {
+    let running_on_hyprland = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some();
+    let xwayland_available = std::env::var_os("DISPLAY").is_some();
+    let selected_backend = std::env::var_os("WINIT_UNIX_BACKEND");
+    let prefer_x11 = selected_backend
+        .as_deref()
+        .map_or(running_on_hyprland, |backend| backend == "x11");
+
+    if prefer_x11 && xwayland_available {
+        std::env::set_var("WINIT_UNIX_BACKEND", "x11");
+        // winit 0.30 prefers Wayland whenever both display variables exist;
+        // removing it from this process makes the X11 choice unambiguous.
+        std::env::remove_var("WAYLAND_DISPLAY");
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn select_window_backend() {}
+
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(code) = cli::dispatch(&args) {
         std::process::exit(code);
     }
+
+    select_window_backend();
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
