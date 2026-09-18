@@ -2,6 +2,7 @@ package gg.vape.ui.click.frame.impl.main;
 
 import gg.vape.ui.click.component.LabeledTextInputComponent;
 import gg.vape.ui.click.frame.impl.main.ClickGuiModulesPage;
+import gg.vape.value.ModuleNameSuggestionProvider;
 
 public class ClickGuiModulesSearchInputComponent
 extends LabeledTextInputComponent {
@@ -17,5 +18,6 @@ extends LabeledTextInputComponent {
     public ClickGuiModulesSearchInputComponent(ClickGuiModulesPage clickGuiModulesPage, String string) {
         super(string);
         this.tO = clickGuiModulesPage;
+        this.setSuggestionProvider(new ModuleNameSuggestionProvider());
     }
 }

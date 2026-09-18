@@ -7,6 +7,7 @@ import gg.vape.ui.click.GuiMouseEvent;
 import gg.vape.ui.click.component.GuiComponent;
 import gg.vape.ui.click.component.LabeledTextInputComponent;
 import gg.vape.ui.click.component.gui.TextButton;
+import gg.vape.value.ItemNameSuggestionProvider;
 
 public class HotbarSlotRuleItemSearchComponent
 extends GuiComponent {
@@ -36,6 +37,7 @@ extends GuiComponent {
 
     public HotbarSlotRuleItemSearchComponent(HotbarSlotRuleItemPickerFrame hotbarSlotRuleItemPickerFrame) {
         this.saveExitButton = new TextButton("Save & Exit", HotbarSlotRuleItemSearchComponent.J.B);
+        this.searchInput.setSuggestionProvider(new ItemNameSuggestionProvider());
         this.searchInput.addKeyTypedListener(new HotbarSlotRuleSearchInputKeyTypedListener(this, hotbarSlotRuleItemPickerFrame));
         this.saveExitButton.addClickListener(new HotbarSlotRuleItemPickerSearchCloseClickHandler(this));
         this.addChildren(this.searchInput, this.saveExitButton);
@@ -62,4 +64,3 @@ extends GuiComponent {
         return 40.0;
     }
 }
-

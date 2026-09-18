@@ -77,15 +77,20 @@ public class SearchBlock {
             this.R = predicate;
             return;
         }
-        if (string.contains(":")) {
-            String[] stringArray = string.split(":");
-            if (stringArray.length == 2) {
-                this.b(stringArray[0]);
-                this.o(stringArray[1]);
+        int metadataSeparator = string.lastIndexOf(':');
+        if (metadataSeparator > 0 && metadataSeparator < string.length() - 1) {
+            String metadata = string.substring(metadataSeparator + 1);
+            try {
+                Integer.parseInt(metadata);
+                this.b(string.substring(0, metadataSeparator));
+                this.o(metadata);
+                return;
             }
-        } else {
-            this.b(string);
+            catch (NumberFormatException ignored) {
+                // A non-numeric suffix is part of a namespaced block ID.
+            }
         }
+        this.b(string);
     }
 
     public void c(int n) {
@@ -184,4 +189,3 @@ public class SearchBlock {
         return this.I();
     }
 }
-

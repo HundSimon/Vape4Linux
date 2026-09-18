@@ -5,6 +5,7 @@ import gg.vape.ui.click.component.TextInputComponentBase;
 import gg.vape.ui.click.component.value.SearchBlockListDropdownLayer;
 import gg.vape.ui.unmap.SearchBlock;
 import gg.vape.unmap.ColorUtil;
+import gg.vape.value.ItemNameSuggestionProvider;
 
 public class SearchBlockListAddInputComponent
 extends TextInputComponentBase {
@@ -23,12 +24,14 @@ extends TextInputComponentBase {
     public SearchBlockListAddInputComponent(String placeholder, Runnable afterAdd) {
         super(placeholder);
         this.setShowDisabledOverlay(false);
+        this.setSuggestionProvider(new ItemNameSuggestionProvider(true));
         this.afterAdd = afterAdd;
     }
 
     public SearchBlockListAddInputComponent(String placeholder) {
         super(placeholder);
         this.setShowDisabledOverlay(false);
+        this.setSuggestionProvider(new ItemNameSuggestionProvider(true));
     }
 
     @Override

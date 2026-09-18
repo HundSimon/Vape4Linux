@@ -5,6 +5,7 @@ import gg.vape.ui.click.component.GuiComponent;
 import gg.vape.ui.click.component.LabeledTextInputComponent;
 import gg.vape.ui.click.frame.impl.hud.HudModuleSearchKeyHandler;
 import gg.vape.ui.click.frame.impl.hud.HudModuleSelectorFrame;
+import gg.vape.value.HudModuleNameSuggestionProvider;
 
 public class HudModuleSearchBox
 extends GuiComponent {
@@ -46,6 +47,7 @@ extends GuiComponent {
     }
 
     public HudModuleSearchBox(HudModuleSelectorFrame hudModuleSelectorFrame) {
+        this.input.setSuggestionProvider(new HudModuleNameSuggestionProvider());
         this.input.addKeyTypedListener(new HudModuleSearchKeyHandler(this, hudModuleSelectorFrame));
         this.addChildren(this.input);
     }

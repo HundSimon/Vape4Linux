@@ -31,6 +31,7 @@ import gg.vape.ui.click.component.layout.PaddedComponent;
 import gg.vape.ui.click.frame.FrameComponent;
 import gg.vape.ui.click.frame.ScrollableFrameComponent;
 import gg.vape.utils.ItemStackScoreUtil;
+import gg.vape.value.ItemNameSuggestionProvider;
 import gg.vape.wrapper.impl.ItemStack;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -242,6 +243,7 @@ extends PanelComponent {
         this.allItemsPanel.h(new SpacerComponent(this.A(), 0.0), new Object[0]);
         this.allItemsPanel.h(new SpacerComponent(9.0, 0.0), "widthwrap");
         this.searchInput.setShowDisabledOverlay(false);
+        this.searchInput.setSuggestionProvider(new ItemNameSuggestionProvider());
         this.searchInput.setBackgroundVisible(false);
         this.searchInput.setHorizontalInset(0.0);
         this.searchInput.setLeftInset(0.0f);
