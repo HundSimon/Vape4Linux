@@ -178,7 +178,10 @@ public class GlImageTexture {
             GL11.glTexParameterf((int)3553, (int)33083, (float)maximumMipmapLevel);
             texture.upload(format, width, height, format, pixels);
             GL30.glGenerateMipmap((int)3553);
-            GlStateManager.bindTexture(previousTextureId);
+            // The temporary texture was bound directly, so restore it directly as
+            // well. Going through GlStateManager here can skip the GL call because
+            // Minecraft's binding cache never observed the temporary bind.
+            GL11.glBindTexture(GL_TEXTURE_2D, previousTextureId);
             return texture;
         }
         texture.setParameter(10240, filter);
@@ -186,7 +189,8 @@ public class GlImageTexture {
         texture.setParameter(10242, wrapMode);
         texture.setParameter(10243, wrapMode);
         texture.upload(format, width, height, format, pixels);
-        GlStateManager.bindTexture(previousTextureId);
+        // Keep the real GL binding synchronized with Minecraft's unchanged cache.
+        GL11.glBindTexture(GL_TEXTURE_2D, previousTextureId);
         return texture;
     }
 
