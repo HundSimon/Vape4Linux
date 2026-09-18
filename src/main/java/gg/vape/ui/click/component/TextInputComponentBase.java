@@ -181,6 +181,19 @@ implements FocusableComponent {
             }
             return;
         }
+        if (keyCode == 46) {
+            if (this.cursorPosition < this.getText().length()) {
+                int cursorBeforeDelete = this.cursorPosition;
+                String previousText = this.getText();
+                String updatedText = previousText.substring(0, this.cursorPosition) + previousText.substring(this.cursorPosition + 1);
+                this.setText(updatedText);
+                if (!this.getText().equals(previousText)) {
+                    this.cursorPosition = cursorBeforeDelete;
+                    this.keepCursorVisible();
+                }
+            }
+            return;
+        }
         if (this.maxLength == -1 ? this.getTextFontRenderer().N(this.getText()) > this.getAvailableTextWidth() * 2.0 : this.getText().length() >= this.maxLength) {
             return;
         }

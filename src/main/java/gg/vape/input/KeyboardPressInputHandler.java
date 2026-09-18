@@ -15,6 +15,8 @@ implements InputEventHandler {
 
 
     public KeyboardPressInputHandler() {
+        this.navigationKeys.add(8);
+        this.navigationKeys.add(46);
         this.navigationKeys.add(37);
         this.navigationKeys.add(39);
         this.navigationKeys.add(36);
@@ -33,4 +35,3 @@ implements InputEventHandler {
         return keyboardState.isCanceled();
     }
 }
-

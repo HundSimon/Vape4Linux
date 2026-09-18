@@ -24,6 +24,12 @@ implements InputEventHandler {
                 return false;
             }
         }
+        // Backspace is dispatched from the key-down handler so Linux does not
+        // depend on a separate character event. Consume a duplicate character
+        // event without editing the text a second time.
+        if (controlCharacter == '\b') {
+            return !ClientSettings.INSTANCE.inputEnabled;
+        }
         GuiKeyTypedDispatcher.dispatch(typedCharacter, controlCharacter);
         return !ClientSettings.INSTANCE.inputEnabled;
     }
@@ -59,4 +65,3 @@ implements InputEventHandler {
         }
     }
 }
-
