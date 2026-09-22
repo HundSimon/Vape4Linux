@@ -1089,6 +1089,11 @@ typedef struct force_bootstrap_arguments {
     char payload_path[PATH_MAX];
 } force_bootstrap_arguments;
 
+typedef struct attach_bootstrap_arguments {
+    JavaVM *vm;
+    wchar_t payload_path[PATH_MAX];
+} attach_bootstrap_arguments;
+
 static void sleep_milliseconds(long milliseconds) {
     struct timespec duration;
     duration.tv_sec = milliseconds / 1000;
@@ -1238,6 +1243,44 @@ static void *force_bootstrap_thread(void *parameter) {
     return NULL;
 }
 
+static void *attach_bootstrap_thread(void *parameter) {
+    attach_bootstrap_arguments *arguments =
+            (attach_bootstrap_arguments *)parameter;
+    if (bootstrap_attached_vm(arguments->vm, arguments->payload_path)
+            != JNI_OK) {
+        vape_log(L"ATTACH_BOOTSTRAP_FAILED");
+    }
+    free(arguments);
+    return NULL;
+}
+
+static int schedule_attach_bootstrap(JavaVM *vm, const wchar_t *payload_path) {
+    attach_bootstrap_arguments *arguments;
+    pthread_t thread;
+    size_t length;
+
+    if (vm == NULL || payload_path == NULL) {
+        return 0;
+    }
+    length = wcsnlen(payload_path, PATH_MAX);
+    if (length == 0 || length >= PATH_MAX) {
+        return 0;
+    }
+    arguments = (attach_bootstrap_arguments *)calloc(1, sizeof(*arguments));
+    if (arguments == NULL) {
+        return 0;
+    }
+    arguments->vm = vm;
+    wmemcpy(arguments->payload_path, payload_path, length + 1);
+    if (pthread_create(&thread, NULL, attach_bootstrap_thread, arguments) != 0) {
+        free(arguments);
+        return 0;
+    }
+    pthread_detach(thread);
+    vape_log(L"Attach bootstrap worker scheduled");
+    return 1;
+}
+
 /* Called inside the target after ptrace has loaded this shared object. */
 __attribute__((visibility("default")))
 int Vape421_ForceBootstrap(const char *payload_path) {
@@ -1275,7 +1318,7 @@ JNIEXPORT jint JNICALL Agent_OnAttach(
         return JNI_ERR;
     }
     vape_log(L"Loading Linux payload from %ls", jar_path);
-    return bootstrap_attached_vm(vm, jar_path);
+    return schedule_attach_bootstrap(vm, jar_path) ? JNI_OK : JNI_ERR;
 }
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {

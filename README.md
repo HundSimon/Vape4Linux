@@ -82,6 +82,32 @@ The helper deliberately does not print the target command line, which may
 contain launcher credentials. The loaded agent and payload inherit every
 permission held by the target JVM.
 
+### Automatic PrismLauncher/FjordLauncher sessions
+
+OpenVape can own the complete game session when configured as the instance's
+wrapper command. Build the native launcher, then open **Edit Instance →
+Settings → Custom Commands**, enable the instance-specific commands, and set
+**Wrapper command** to the absolute path of the binary followed by `--wrap`:
+
+```text
+/absolute/path/to/gui/target/release/openvape --wrap
+```
+
+Prism/Fjord appends its original Java command automatically. OpenVape starts
+and verifies VapeService, launches that command unchanged, injects into the
+new game JVM, and waits for the game. When the game exits, it stops only the
+VapeService process that this session started and returns the game's exit code
+to the launcher. If a healthy compatible service was already running,
+OpenVape reuses it and leaves it running. The GUI's **Force attach** setting is
+also honored by wrapper sessions.
+
+Minecraft 26.2 is injected after the first world finishes loading, rather than
+at the first appearance of its Java process. This avoids initializing Vape
+while Minecraft's item components and registries are still unbound.
+
+Do not duplicate this with pre-launch or post-exit commands. Start the GUI once
+before the first wrapped launch if VapeService has not been built yet.
+
 ## Wayland input boundary
 
 `PlatformInputBridge` accepts GLFW key, character, mouse, scroll and focus

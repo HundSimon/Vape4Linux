@@ -1,12 +1,19 @@
-//! Headless mode: `--list` and `--inject <pid>`.
+//! Headless modes for listing, injecting, and supervising launcher sessions.
 //!
 //! It drives exactly the same code as the window does, which keeps the two
 //! entry points honest and makes the injection path scriptable.
 
+use std::collections::HashSet;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::PathBuf;
+use std::process::{Child, Command, ExitStatus};
+use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
 
 use crate::inject::{self, Artifacts, InjectMode};
-use crate::runtime::{LogBuffer, LogKind};
+use crate::runtime::{Job, LogBuffer, LogKind, Msg};
+use crate::service::{self, ServiceConfig};
 use crate::targets::{self, Target};
 use crate::util;
 
@@ -17,6 +24,8 @@ USAGE:
     openvape                 start the graphical client
     openvape --list          list the Minecraft JVMs this user owns
     openvape --inject <pid>  inject into a PID (add --force for ptrace)
+    openvape --wrap [--] COMMAND [ARG...]
+                             supervise a launcher-provided game command
 
 OPTIONS:
     -l, --list        list candidate Minecraft processes
@@ -26,6 +35,8 @@ OPTIONS:
         --provision-service [FILE]
                       create the account for the loader-stub access token in
                       the service data file (defaults to the GUI's store)
+        --wrap [--] COMMAND [ARG...]
+                      start the service, run and inject the game, then clean up
     -h, --help        show this message
 ";
 
@@ -33,6 +44,13 @@ OPTIONS:
 pub fn dispatch(args: &[String]) -> Option<i32> {
     if args.is_empty() {
         return None;
+    }
+
+    // Prism/Fjord append the original Java command after the configured
+    // wrapper. Everything after --wrap therefore belongs to the game, even if
+    // it resembles one of OpenVape's own options.
+    if args.first().is_some_and(|arg| arg == "--wrap") {
+        return Some(wrap_game(wrapper_command(&args[1..])));
     }
 
     let mut list = false;
@@ -93,6 +111,447 @@ pub fn dispatch(args: &[String]) -> Option<i32> {
 
     eprint!("{HELP}");
     Some(2)
+}
+
+fn wrapper_command(args: &[String]) -> &[String] {
+    if args.first().is_some_and(|arg| arg == "--") {
+        &args[1..]
+    } else {
+        args
+    }
+}
+
+struct WrapperService {
+    owned: Option<Job>,
+}
+
+impl Drop for WrapperService {
+    fn drop(&mut self) {
+        if let Some(job) = self.owned.as_mut() {
+            println!("Stopping the Vape service (pid {})…", job.pid);
+            job.terminate();
+        }
+    }
+}
+
+fn start_wrapper_service(log: &LogBuffer, printed: &mut usize) -> Result<WrapperService, String> {
+    if service::http_healthy(service::DEFAULT_HTTP_PORT) {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while !service::port_open(service::DEFAULT_ZEUS_PORT) {
+            if Instant::now() >= deadline {
+                return Err(
+                    "an external service answers on port 8080, but its Zeus port 8091 is not ready"
+                        .to_string(),
+                );
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        service::check_bridge_account(service::DEFAULT_HTTP_PORT)
+            .map_err(|error| format!("the external Vape service rejected the payload: {error}"))?;
+        println!("Reusing the Vape service already listening on ports 8080 and 8091.");
+        return Ok(WrapperService { owned: None });
+    }
+
+    let root = util::repo_root();
+    let jar = util::find_service_jar(root.as_deref()).ok_or_else(|| {
+        "the Vape service jar was not found; start OpenVape once to build it".to_string()
+    })?;
+    let config = crate::app::Config::load();
+    let java = config
+        .java_path
+        .as_deref()
+        .map(PathBuf::from)
+        .and_then(|path| util::probe_java_path(&path))
+        .or_else(|| util::discover_java(17, None))
+        .ok_or_else(|| "no Java 17+ runtime was found for the Vape service".to_string())?;
+    let data_file = util::service_state_dir().join("vape-service.json");
+    service::provision_bridge_account(&data_file, log)
+        .map_err(|error| format!("could not provision the service account: {error}"))?;
+
+    let service_config = ServiceConfig {
+        java,
+        jar,
+        http_port: service::DEFAULT_HTTP_PORT,
+        zeus_port: service::DEFAULT_ZEUS_PORT,
+        data_file,
+    };
+    let mut job = service::launch(&service_config, log)
+        .map_err(|error| format!("could not start the Vape service: {error}"))?;
+    println!("Starting the Vape service (pid {})…", job.pid);
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        flush(log, printed);
+        if service::http_healthy(service::DEFAULT_HTTP_PORT)
+            && service::port_open(service::DEFAULT_ZEUS_PORT)
+        {
+            if let Err(error) = service::check_bridge_account(service::DEFAULT_HTTP_PORT) {
+                job.terminate();
+                return Err(format!("the Vape service rejected the payload: {error}"));
+            }
+            println!("Vape service is ready.");
+            return Ok(WrapperService { owned: Some(job) });
+        }
+        if let Some(done) = job.poll() {
+            return Err(format!(
+                "the Vape service exited during startup with status {}",
+                done.code
+                    .map(|code| code.to_string())
+                    .unwrap_or_else(|| "?".to_string())
+            ));
+        }
+        if Instant::now() >= deadline {
+            job.terminate();
+            return Err("the Vape service did not become ready within 30 seconds".to_string());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn spawn_game(command: &[String]) -> Result<Child, String> {
+    let Some(program) = command.first() else {
+        return Err("--wrap needs the game command supplied by Prism/Fjord".to_string());
+    };
+    let mut child = Command::new(program);
+    child.args(&command[1..]);
+
+    // The game is expected to share the wrapper's lifetime. This also covers
+    // SIGKILL and launcher crashes, where userspace signal forwarding cannot.
+    #[cfg(target_os = "linux")]
+    unsafe {
+        use std::os::unix::process::CommandExt;
+        child.pre_exec(|| {
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+
+    child
+        .spawn()
+        .map_err(|error| format!("could not start the game command '{program}': {error}"))
+}
+
+fn wait_for_wrapped_target(
+    game: &mut Child,
+    existing: &HashSet<u32>,
+) -> Result<Option<Target>, ExitStatus> {
+    let deadline = Instant::now() + Duration::from_secs(45);
+    loop {
+        if let Ok(target) = targets::inspect(game.id(), owner_uid()) {
+            return Ok(Some(target));
+        }
+
+        let mut new_targets: Vec<Target> = targets::scan(owner_uid())
+            .into_iter()
+            .filter(|target| !existing.contains(&target.pid))
+            .collect();
+        if let Some(index) = new_targets
+            .iter()
+            .position(|target| targets::is_descendant_of(target.pid, game.id()))
+        {
+            return Ok(Some(new_targets.swap_remove(index)));
+        }
+        // A short-lived intermediate wrapper may have exited and reparented
+        // Java. Selecting a sole new Minecraft JVM remains unambiguous.
+        if new_targets.len() == 1 {
+            return Ok(new_targets.pop());
+        }
+
+        if let Ok(Some(status)) = game.try_wait() {
+            return Err(status);
+        }
+        if Instant::now() >= deadline {
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn is_world_ready_log(text: &str) -> bool {
+    text.lines().any(|line| {
+        line.contains("[Render thread/INFO]: Loaded ") && line.contains(" advancements")
+    })
+}
+
+struct WorldReadinessGate {
+    path: PathBuf,
+    identity: Option<(u64, u64)>,
+    offset: u64,
+    pending: String,
+}
+
+impl WorldReadinessGate {
+    fn for_environment() -> Option<Self> {
+        let instance = std::env::var("INST_ID")
+            .ok()
+            .or_else(|| std::env::var("INST_NAME").ok())
+            .unwrap_or_default();
+        if !instance.to_ascii_lowercase().contains("26.2") {
+            return None;
+        }
+        let game_dir = std::env::var_os("INST_MC_DIR")?;
+        Some(Self::new(PathBuf::from(game_dir).join("logs/latest.log")))
+    }
+
+    fn new(path: PathBuf) -> Self {
+        let (identity, offset) = log_position(&path).unwrap_or((None, 0));
+        Self {
+            path,
+            identity,
+            offset,
+            pending: String::new(),
+        }
+    }
+
+    fn poll(&mut self) -> bool {
+        let Some((identity, length)) = log_position(&self.path) else {
+            return false;
+        };
+        if identity != self.identity || length < self.offset {
+            self.identity = identity;
+            self.offset = 0;
+            self.pending.clear();
+        }
+
+        let Ok(mut file) = File::open(&self.path) else {
+            return false;
+        };
+        if file.seek(SeekFrom::Start(self.offset)).is_err() {
+            return false;
+        }
+        let mut added = String::new();
+        if file.read_to_string(&mut added).is_err() {
+            return false;
+        }
+        self.offset += added.len() as u64;
+        self.pending.push_str(&added);
+        if is_world_ready_log(&self.pending) {
+            return true;
+        }
+        false
+    }
+}
+
+#[cfg(unix)]
+fn log_position(path: &std::path::Path) -> Option<(Option<(u64, u64)>, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = path.metadata().ok()?;
+    Some((Some((metadata.dev(), metadata.ino())), metadata.len()))
+}
+
+#[cfg(not(unix))]
+fn log_position(path: &std::path::Path) -> Option<(Option<(u64, u64)>, u64)> {
+    let metadata = path.metadata().ok()?;
+    Some((None, metadata.len()))
+}
+
+fn wait_for_world_ready(
+    game: &mut Child,
+    gate: Option<&mut WorldReadinessGate>,
+) -> Option<ExitStatus> {
+    let Some(gate) = gate else {
+        return None;
+    };
+    println!("Minecraft 26.2 detected; waiting for a world to finish loading before injection…");
+
+    loop {
+        if let Ok(Some(status)) = game.try_wait() {
+            return Some(status);
+        }
+        if gate.poll() {
+            println!("Minecraft world is ready.");
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+
+fn inject_wrapped_target(
+    game: &mut Child,
+    target: &Target,
+    force: bool,
+    log: &LogBuffer,
+    printed: &mut usize,
+) -> Option<ExitStatus> {
+    // `/proc` exposes the Java command line immediately after exec. Give
+    // HotSpot a brief moment to install its attach signal machinery, while
+    // still noticing a game that exits during startup.
+    let attach_at = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < attach_at {
+        if let Ok(Some(status)) = game.try_wait() {
+            return Some(status);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    let mode = if force {
+        InjectMode::Force
+    } else {
+        InjectMode::Attach
+    };
+    let Some(artifacts) = inject::find_artifacts(util::repo_root().as_deref()) else {
+        eprintln!("openvape: the injection bundle was not found (build/injection)");
+        return None;
+    };
+    let Some(java) = util::discover_java(17, None) else {
+        eprintln!("openvape: no Java 17+ runtime found for the injector");
+        return None;
+    };
+    let mut injector = match inject::launch(target, &artifacts, mode, &java, owner_uid(), log) {
+        Ok(job) => job,
+        Err(error) => {
+            flush(log, printed);
+            eprintln!("openvape: {error}");
+            return None;
+        }
+    };
+
+    println!("Injecting into game PID {} ({})…", target.pid, target.kind);
+    let deadline = Instant::now() + Duration::from_secs(180);
+    loop {
+        flush(log, printed);
+        if let Ok(Some(status)) = game.try_wait() {
+            injector.terminate();
+            return Some(status);
+        }
+        if injector.poll().is_some() {
+            break;
+        }
+        if Instant::now() >= deadline {
+            injector.terminate();
+            eprintln!("openvape: the injector timed out");
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(80));
+    }
+    std::thread::sleep(Duration::from_millis(120));
+    flush(log, printed);
+    match inject::interpret(mode, &injector) {
+        Ok(message) => println!("{message}"),
+        Err(error) => {
+            eprintln!("openvape: {error}");
+            return None;
+        }
+    }
+
+    println!("Waiting for the payload to confirm (up to 95s)…");
+    let (tx, rx) = std::sync::mpsc::channel();
+    let cancel = crate::runtime::CancelToken::new();
+    inject::watch_bootstrap(target.pid, &artifacts, tx, cancel.clone());
+    let deadline = Instant::now() + Duration::from_secs(100);
+    loop {
+        if let Ok(Some(status)) = game.try_wait() {
+            cancel.cancel();
+            return Some(status);
+        }
+        match rx.try_recv() {
+            Ok(Msg::Bootstrap(Ok(_))) => {
+                println!("Verified: the agent is active in PID {}.", target.pid);
+                return None;
+            }
+            Ok(Msg::Bootstrap(Err(reason))) => {
+                eprintln!("openvape: {reason}");
+                if let Some(tail) = inject::bootstrap_tail(target.pid, &artifacts, 8) {
+                    eprintln!("--- native bootstrap log ---\n{tail}");
+                }
+                return None;
+            }
+            Ok(_) | Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => {
+                eprintln!("openvape: the payload verification worker stopped");
+                return None;
+            }
+        }
+        if Instant::now() >= deadline {
+            cancel.cancel();
+            eprintln!("openvape: no payload confirmation was received");
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn exit_code(status: ExitStatus) -> i32 {
+    status.code().unwrap_or_else(|| {
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::ExitStatusExt;
+            128 + status.signal().unwrap_or(1)
+        }
+        #[cfg(not(unix))]
+        {
+            1
+        }
+    })
+}
+
+fn wrap_game(command: &[String]) -> i32 {
+    if command.is_empty() {
+        eprintln!("openvape: --wrap needs the game command supplied by Prism/Fjord");
+        return 2;
+    }
+
+    let log = LogBuffer::new();
+    let mut printed = 0usize;
+    let service = match start_wrapper_service(&log, &mut printed) {
+        Ok(service) => Some(service),
+        Err(error) => {
+            eprintln!("openvape: {error}");
+            eprintln!("openvape: starting the game without automatic injection");
+            None
+        }
+    };
+    let service_ready = service.is_some();
+    // Capture the old latest.log before Java starts. The 26.2 readiness gate
+    // must only accept bytes written by this launch.
+    let mut world_gate = WorldReadinessGate::for_environment();
+    let existing: HashSet<u32> = targets::scan(owner_uid())
+        .into_iter()
+        .map(|target| target.pid)
+        .collect();
+    let mut game = match spawn_game(command) {
+        Ok(game) => game,
+        Err(error) => {
+            eprintln!("openvape: {error}");
+            return 1;
+        }
+    };
+    println!("Game command started (pid {}).", game.id());
+
+    let early_status = if service_ready {
+        match wait_for_wrapped_target(&mut game, &existing) {
+            Ok(Some(target)) => match wait_for_world_ready(&mut game, world_gate.as_mut()) {
+                Some(status) => Some(status),
+                None => {
+                    let force = crate::app::Config::load().force_attach;
+                    inject_wrapped_target(&mut game, &target, force, &log, &mut printed)
+                }
+            },
+            Ok(None) => {
+                eprintln!("openvape: no new Minecraft JVM appeared within 45 seconds");
+                None
+            }
+            Err(status) => Some(status),
+        }
+    } else {
+        None
+    };
+
+    let status = match early_status {
+        Some(status) => status,
+        None => match game.wait() {
+            Ok(status) => status,
+            Err(error) => {
+                eprintln!("openvape: could not wait for the game: {error}");
+                return 1;
+            }
+        },
+    };
+    println!("Game exited; cleaning up the OpenVape session.");
+    drop(service);
+    exit_code(status)
 }
 
 /// Repairs the service store so the injected payload can authenticate.
@@ -273,4 +732,68 @@ fn flush(log: &LogBuffer, printed: &mut usize) {
         println!("{prefix} [{}] {}", line.tag, line.text);
     }
     *printed = lines.len();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{exit_code, is_world_ready_log, spawn_game, wrapper_command, WorldReadinessGate};
+    use std::fs::{self, OpenOptions};
+    use std::io::Write;
+
+    #[test]
+    fn wrapper_command_accepts_prism_arguments_with_or_without_separator() {
+        let direct = vec!["java".to_string(), "-jar".to_string()];
+        assert_eq!(wrapper_command(&direct), direct.as_slice());
+
+        let separated = vec!["--".to_string(), "java".to_string(), "-jar".to_string()];
+        assert_eq!(wrapper_command(&separated), &separated[1..]);
+    }
+
+    #[test]
+    fn wrapped_command_preserves_the_game_exit_code() {
+        let command = vec![
+            "/bin/sh".to_string(),
+            "-c".to_string(),
+            "exit 23".to_string(),
+        ];
+        let status = spawn_game(&command).unwrap().wait().unwrap();
+        assert_eq!(exit_code(status), 23);
+    }
+
+    #[test]
+    fn minecraft_26_2_world_readiness_uses_the_advancement_milestone() {
+        assert!(is_world_ready_log(
+            "[20:41:27] [Render thread/INFO]: Loaded 480 advancements"
+        ));
+        assert!(!is_world_ready_log(
+            "[20:41:16] [Render thread/INFO]: Overlay is removed!"
+        ));
+    }
+
+    #[test]
+    fn world_gate_ignores_a_previous_sessions_readiness_marker() {
+        let path = std::env::temp_dir().join(format!(
+            "openvape-world-gate-{}-{}.log",
+            std::process::id(),
+            std::thread::current().name().unwrap_or("test")
+        ));
+        fs::write(
+            &path,
+            "[20:41:27] [Render thread/INFO]: Loaded 480 advancements\n",
+        )
+        .unwrap();
+        let mut gate = WorldReadinessGate::new(path.clone());
+        assert!(!gate.poll());
+
+        fs::write(&path, "[21:00:00] [Render thread/INFO]: Starting game\n").unwrap();
+        assert!(!gate.poll());
+        let mut file = OpenOptions::new().append(true).open(&path).unwrap();
+        writeln!(
+            file,
+            "[21:02:55] [Render thread/INFO]: Loaded 480 advancements"
+        )
+        .unwrap();
+        assert!(gate.poll());
+        fs::remove_file(path).unwrap();
+    }
 }

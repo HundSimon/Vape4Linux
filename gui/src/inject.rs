@@ -19,6 +19,7 @@ use crate::util::{injection_state_dir, JavaRuntime};
 
 pub const VERIFIED_MARKER: &str = "NativeBridge.start completed; Linux injection is active";
 pub const FORCE_FAILED_MARKER: &str = "FORCE_BOOTSTRAP_FAILED";
+pub const ATTACH_FAILED_MARKER: &str = "ATTACH_BOOTSTRAP_FAILED";
 pub const THREAD_TIMEOUT_MARKER: &str = "Minecraft client/render thread was not found";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -250,7 +251,7 @@ pub fn launch(
                 .arg(target.pid.to_string())
                 .arg(&artifacts.agent)
                 .arg(&artifacts.payload);
-            Job::spawn("inject", &mut command, log, &[], false)
+            Job::spawn("inject", &mut command, log, &[], true)
                 .map_err(|error| format!("Cannot start the injector: {error}"))
         }
         InjectMode::Force => {
@@ -287,7 +288,7 @@ pub fn launch(
                 .arg(target.pid.to_string())
                 .arg(&agent)
                 .arg(&artifacts.payload);
-            Job::spawn("inject", &mut command, log, &[], false)
+            Job::spawn("inject", &mut command, log, &[], true)
                 .map_err(|error| format!("Cannot start the native injector: {error}"))
         }
     }
@@ -339,6 +340,12 @@ pub fn watch_bootstrap(pid: u32, artifacts: &Artifacts, tx: Sender<Msg>, cancel:
                 if text.contains(FORCE_FAILED_MARKER) {
                     let _ = tx.send(Msg::Bootstrap(Err(
                         "The native bootstrap reported FORCE_BOOTSTRAP_FAILED".to_string(),
+                    )));
+                    return;
+                }
+                if text.contains(ATTACH_FAILED_MARKER) {
+                    let _ = tx.send(Msg::Bootstrap(Err(
+                        "The native bootstrap reported ATTACH_BOOTSTRAP_FAILED".to_string(),
                     )));
                     return;
                 }

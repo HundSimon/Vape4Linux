@@ -92,6 +92,42 @@ fn read_uid(pid: u32) -> Option<u32> {
     None
 }
 
+fn parent_pid(pid: u32) -> Option<u32> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    parse_parent_pid(&stat)
+}
+
+fn parse_parent_pid(stat: &str) -> Option<u32> {
+    // The process name is parenthesized and may itself contain spaces or ')'.
+    // Everything after the final ") " begins with state, then parent PID.
+    stat.rsplit_once(") ")?
+        .1
+        .split_whitespace()
+        .nth(1)?
+        .parse()
+        .ok()
+}
+
+/// Whether `pid` currently belongs to the process tree rooted at `ancestor`.
+///
+/// Wrapper mode uses this to avoid selecting an unrelated Minecraft instance
+/// when another instance is already open.
+pub fn is_descendant_of(mut pid: u32, ancestor: u32) -> bool {
+    for _ in 0..64 {
+        if pid == ancestor {
+            return true;
+        }
+        let Some(parent) = parent_pid(pid) else {
+            return false;
+        };
+        if parent == 0 || parent == pid {
+            return false;
+        }
+        pid = parent;
+    }
+    false
+}
+
 /// Everything the shell script verifies before it touches a PID.
 pub fn inspect(pid: u32, owner_uid: u32) -> Result<Target, String> {
     if pid <= 1 {
@@ -173,4 +209,15 @@ pub fn scan(owner_uid: u32) -> Vec<Target> {
 
     found.sort_by_key(|target| target.pid);
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_parent_pid;
+
+    #[test]
+    fn parses_parent_pid_when_process_name_contains_closing_parenthesis() {
+        let stat = "4242 (java worker) name) S 31337 4242 4242 0 -1";
+        assert_eq!(parse_parent_pid(stat), Some(31337));
+    }
 }

@@ -46,7 +46,7 @@ impl Default for Config {
 }
 
 impl Config {
-    fn load() -> Self {
+    pub(crate) fn load() -> Self {
         std::fs::read_to_string(util::config_path())
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
