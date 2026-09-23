@@ -1,9 +1,8 @@
-//! Filesystem locations, Java discovery and small text helpers.
+//! Filesystem locations and small OS helpers shared across the layers.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-/// `$HOME`, falling back to the passwd-independent default.
+/// $HOME, falling back to the passwd-independent default.
 pub fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -17,7 +16,7 @@ fn xdg_dir(variable: &str, fallback: &str) -> PathBuf {
     }
 }
 
-/// Mirrors the helper scripts: `~/.local/state/vape4linux`.
+/// Mirrors the helper scripts: ~/.local/state/vape4linux.
 pub fn state_dir() -> PathBuf {
     xdg_dir("XDG_STATE_HOME", ".local/state").join("vape4linux")
 }
@@ -37,6 +36,7 @@ pub fn service_source_dir() -> PathBuf {
     xdg_dir("XDG_DATA_HOME", ".local/share").join("vape4linux/VapeService")
 }
 
+/// Where the persisted settings live.
 pub fn config_path() -> PathBuf {
     xdg_dir("XDG_CONFIG_HOME", ".config")
         .join("openvape")
@@ -160,158 +160,6 @@ fn newest_jar(dir: &Path, prefix: &str) -> Option<PathBuf> {
     best.map(|(_, path)| path)
 }
 
-/// A Java runtime, with the major version we detected for it.
-#[derive(Clone, Debug)]
-pub struct JavaRuntime {
-    pub path: PathBuf,
-    pub major: u32,
-    pub origin: String,
-}
-
-impl JavaRuntime {
-    pub fn display(&self) -> String {
-        format!("Java {} · {}", self.major, self.origin)
-    }
-}
-
-/// Runs `java -version` and extracts the feature release.
-pub fn probe_java(path: &Path) -> Option<u32> {
-    let output = Command::new(path).arg("-version").output().ok()?;
-    let mut text = String::from_utf8_lossy(&output.stderr).to_string();
-    text.push_str(&String::from_utf8_lossy(&output.stdout));
-
-    let start = text.find('"')? + 1;
-    let rest = &text[start..];
-    let end = rest.find('"').unwrap_or(rest.len());
-    let version = &rest[..end];
-
-    // "17.0.9", "21", "1.8.0_301"
-    let mut parts = version.split(['.', '_', '-']);
-    let first = parts.next()?;
-    let major: u32 = first.parse().ok()?;
-    if major == 1 {
-        parts.next()?.parse().ok()
-    } else {
-        Some(major)
-    }
-}
-
-fn jvm_binaries() -> Vec<(PathBuf, String)> {
-    let mut found: Vec<(PathBuf, String)> = Vec::new();
-
-    if let Some(home) = std::env::var_os("JAVA_HOME") {
-        let candidate = PathBuf::from(home).join("bin/java");
-        if candidate.is_file() {
-            found.push((candidate, "JAVA_HOME".to_string()));
-        }
-    }
-
-    let mut system: Vec<PathBuf> = Vec::new();
-    if let Ok(entries) = std::fs::read_dir("/usr/lib/jvm") {
-        for entry in entries.flatten() {
-            let candidate = entry.path().join("bin/java");
-            if candidate.is_file() {
-                system.push(candidate);
-            }
-        }
-    }
-    // Prefer the JDKs Gradle 8.8 can actually run on.
-    system.sort_by_key(|path| {
-        let text = path.to_string_lossy().to_lowercase();
-        if text.contains("17") {
-            0
-        } else if text.contains("21") {
-            1
-        } else if text.contains("19") || text.contains("20") {
-            2
-        } else {
-            3
-        }
-    });
-    for path in system {
-        let origin = path
-            .parent()
-            .and_then(|p| p.parent())
-            .map(|p| {
-                p.file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_else(|| p.display().to_string())
-            })
-            .unwrap_or_else(|| path.display().to_string());
-        found.push((path, format!("/usr/lib/jvm/{origin}")));
-    }
-
-    // Launcher-provided runtimes are a good fallback for the attach injector.
-    let launcher_roots = [
-        home_dir().join(".local/share/FjordLauncher/java"),
-        home_dir().join(".local/share/PrismLauncher/java"),
-    ];
-    for root in launcher_roots {
-        if let Ok(entries) = std::fs::read_dir(&root) {
-            for entry in entries.flatten() {
-                let candidate = entry.path().join("bin/java");
-                if candidate.is_file() {
-                    found.push((candidate, "launcher runtime".to_string()));
-                }
-            }
-        }
-    }
-
-    if let Ok(path) = std::env::var("PATH") {
-        for dir in path.split(':') {
-            let candidate = Path::new(dir).join("java");
-            if candidate.is_file() {
-                found.push((candidate, "PATH".to_string()));
-                break;
-            }
-        }
-    }
-
-    found
-}
-
-/// Picks the best available JVM.
-///
-/// `min` is required, `max` exists because Gradle 8.8 refuses to run on newer
-/// releases even though the service itself is happy on them.
-pub fn discover_java(min: u32, max: Option<u32>) -> Option<JavaRuntime> {
-    let mut best: Option<JavaRuntime> = None;
-    for (path, origin) in jvm_binaries() {
-        let Some(major) = probe_java(&path) else {
-            continue;
-        };
-        if major < min {
-            continue;
-        }
-        let in_range = max.is_none_or(|max| major <= max);
-        let runtime = JavaRuntime {
-            path,
-            major,
-            origin,
-        };
-        if in_range {
-            return Some(runtime);
-        }
-        // Remember an out-of-range runtime so the caller can still try it.
-        if best
-            .as_ref()
-            .is_none_or(|current| runtime.major < current.major)
-        {
-            best = Some(runtime);
-        }
-    }
-    best
-}
-
-pub fn probe_java_path(path: &Path) -> Option<JavaRuntime> {
-    let major = probe_java(path)?;
-    Some(JavaRuntime {
-        path: path.to_path_buf(),
-        major,
-        origin: "configured".to_string(),
-    })
-}
-
 /// Removes SGR escape sequences and carriage returns from child output.
 pub fn strip_ansi(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
@@ -336,8 +184,7 @@ pub fn strip_ansi(input: &str) -> String {
     out
 }
 
-/// Gives a safe, human label for a Minecraft JVM without echoing its command
-/// line, which routinely contains launcher access tokens.
+/// Formats a byte count for compact display.
 pub fn human_bytes(bytes: u64) -> String {
     const UNITS: [&str; 4] = ["B", "KiB", "MiB", "GiB"];
     let mut value = bytes as f64;
@@ -353,7 +200,7 @@ pub fn human_bytes(bytes: u64) -> String {
     }
 }
 
-/// `CAP_SYS_PTRACE` is bit 19 of the effective capability set.
+/// CAP_SYS_PTRACE is bit 19 of the effective capability set.
 fn has_cap_sys_ptrace() -> bool {
     effective_capabilities()
         .map(|bits| bits & (1 << 19) != 0)
@@ -370,8 +217,8 @@ fn effective_capabilities() -> Option<u64> {
     None
 }
 
-/// Yama's `ptrace_scope`: 0 is permissive, 1 restricts tracing to descendants,
-/// 2 restricts it to `CAP_SYS_PTRACE`, 3 forbids it entirely.
+/// Yama's ptrace_scope: 0 is permissive, 1 restricts tracing to descendants,
+/// 2 restricts it to CAP_SYS_PTRACE, 3 forbids it entirely.
 pub fn ptrace_scope() -> Option<u8> {
     std::fs::read_to_string("/proc/sys/kernel/yama/ptrace_scope")
         .ok()
@@ -379,8 +226,8 @@ pub fn ptrace_scope() -> Option<u8> {
 }
 
 fn parent_pid(pid: u32) -> Option<u32> {
-    // `/proc/<pid>/stat` starts with "pid (comm) state ppid", and `comm` may
-    // contain anything, so only the tail after the final ')' is parsed.
+    // /proc/<pid>/stat starts with "pid (comm) state ppid", and comm may
+    // contain anything, so only the tail after the final close paren is parsed.
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let tail = stat.rsplit_once(')')?.1;
     tail.split_whitespace().nth(1)?.parse().ok()
@@ -404,8 +251,8 @@ fn is_descendant_of_self(pid: u32) -> bool {
     false
 }
 
-/// True when `ptrace` into `pid` needs root: Yama's scope is restrictive, the
-/// GUI has no `CAP_SYS_PTRACE`, and the target is not one of our children.
+/// True when ptrace into pid needs root: Yama's scope is restrictive, the GUI
+/// has no CAP_SYS_PTRACE, and the target is not one of our children.
 pub fn ptrace_needs_root(pid: u32) -> bool {
     if effective_uid() == 0 || has_cap_sys_ptrace() {
         return false;

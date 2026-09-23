@@ -1,9 +1,7 @@
-//! Target validation and the two injection strategies.
+//! Launching the two injectors and watching the native bootstrap log.
 //!
-//! * `Attach` mirrors the default path of `tools/inject.sh`: HotSpot's Attach
-//!   API loads the JVMTI agent.
-//! * `Force` mirrors `tools/inject.sh --force`: the native `ptrace` injector
-//!   is used instead, which also works when Attach is disabled.
+//! Attach mirrors the default path of tools/inject.sh (HotSpot's Attach API);
+//! Force mirrors tools/inject.sh --force (the native ptrace injector).
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -13,77 +11,14 @@ use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 
-use crate::runtime::{CancelToken, Job, LogBuffer, LogKind, Msg};
-use crate::targets::Target;
-use crate::util::{injection_state_dir, JavaRuntime};
-
-pub const VERIFIED_MARKER: &str = "NativeBridge.start completed; Linux injection is active";
-pub const FORCE_FAILED_MARKER: &str = "FORCE_BOOTSTRAP_FAILED";
-pub const ATTACH_FAILED_MARKER: &str = "ATTACH_BOOTSTRAP_FAILED";
-pub const THREAD_TIMEOUT_MARKER: &str = "Minecraft client/render thread was not found";
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum InjectMode {
-    Attach,
-    Force,
-}
-
-impl InjectMode {
-    pub fn label(&self) -> &'static str {
-        match self {
-            Self::Attach => "Attach",
-            Self::Force => "Force (ptrace)",
-        }
-    }
-}
-
-/// The files produced by `./gradlew prepareInjectionBundle`.
-#[derive(Clone, Debug)]
-pub struct Artifacts {
-    pub dir: PathBuf,
-    pub agent: PathBuf,
-    pub payload: PathBuf,
-    pub attach_jar: PathBuf,
-    pub force_binary: PathBuf,
-}
-
-impl Artifacts {
-    pub fn detect(dir: &Path) -> Option<Self> {
-        let artifacts = Self {
-            dir: dir.to_path_buf(),
-            agent: dir.join("libVape421Native.so"),
-            payload: dir.join("Vape421Payload.jar"),
-            attach_jar: dir.join("Vape421LinuxInjector.jar"),
-            force_binary: dir.join("Vape421LinuxNativeInjector"),
-        };
-        Some(artifacts)
-    }
-
-    /// Names of the files that are missing or unreadable.
-    pub fn missing(&self) -> Vec<String> {
-        let checks = [
-            ("libVape421Native.so", &self.agent),
-            ("Vape421Payload.jar", &self.payload),
-            ("Vape421LinuxInjector.jar", &self.attach_jar),
-            ("Vape421LinuxNativeInjector", &self.force_binary),
-        ];
-        checks
-            .into_iter()
-            .filter(|(_, path)| !is_readable(path))
-            .map(|(name, _)| name.to_string())
-            .collect()
-    }
-
-    pub fn ready(&self) -> bool {
-        self.missing().is_empty()
-    }
-
-    /// Directories that may hold the native bootstrap log for a PID.
-    pub fn log_candidates(&self, pid: u32) -> Vec<PathBuf> {
-        let name = format!("vape421-native-{pid}.log");
-        vec![injection_state_dir().join(&name), self.dir.join(name)]
-    }
-}
+use crate::domain::injection::{
+    Artifacts, InjectMode, ATTACH_FAILED_MARKER, FORCE_FAILED_MARKER, THREAD_TIMEOUT_MARKER,
+    VERIFIED_MARKER,
+};
+use crate::domain::target::Target;
+use crate::services::java::JavaRuntime;
+use crate::services::process::{CancelToken, Job, LogBuffer, LogKind, Msg};
+use crate::util;
 
 fn is_readable(path: &Path) -> bool {
     std::fs::metadata(path)
@@ -91,7 +26,13 @@ fn is_readable(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Locates `build/injection` next to the repository or the executable.
+fn is_executable(path: &Path) -> bool {
+    std::fs::metadata(path)
+        .map(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+/// Locates build/injection next to the repository or the executable.
 pub fn find_artifacts(repo_root: Option<&Path>) -> Option<Artifacts> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Some(root) = repo_root {
@@ -106,7 +47,7 @@ pub fn find_artifacts(repo_root: Option<&Path>) -> Option<Artifacts> {
     candidates
         .into_iter()
         .find(|dir| dir.join("Vape421Payload.jar").is_file())
-        .and_then(|dir| Artifacts::detect(&dir))
+        .map(|dir| Artifacts::detect(&dir))
 }
 
 pub fn runtime_agent_path(agent: &Path) -> Result<PathBuf, String> {
@@ -120,7 +61,7 @@ pub fn runtime_agent_path(agent: &Path) -> Result<PathBuf, String> {
         .take(8)
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    Ok(injection_state_dir().join(format!("libVape421Native-{short}.so")))
+    Ok(util::injection_state_dir().join(format!("libVape421Native-{short}.so")))
 }
 
 /// Replicates the immutable, content-addressed copy the shell helper performs
@@ -148,7 +89,7 @@ pub fn prepare_force_agent(
             )
         })?;
         let _ = std::fs::set_permissions(&runtime_agent, std::fs::Permissions::from_mode(0o400));
-        if crate::util::effective_uid() == 0 {
+        if util::effective_uid() == 0 {
             let _ = std::os::unix::fs::chown(&runtime_agent, Some(target_uid), Some(target_gid));
         }
         log.push(
@@ -158,7 +99,7 @@ pub fn prepare_force_agent(
         );
     }
 
-    // `cmp -s` in the shell helper: never load an artifact that was tampered with.
+    // cmp -s in the shell helper: never load an artifact that was tampered with.
     let original = std::fs::read(agent).map_err(|error| error.to_string())?;
     let installed = std::fs::read(&runtime_agent).map_err(|error| error.to_string())?;
     if original != installed {
@@ -200,8 +141,7 @@ pub fn preflight(
         }
         if target.attach_disabled {
             return Err(
-                "This JVM was started with -XX:+DisableAttachMechanism. Use force mode, or \
-                 enable attach in the launcher and restart the game."
+                "This JVM was started with -XX:+DisableAttachMechanism. Use force mode, or enable attach in the launcher and restart the game."
                     .to_string(),
             );
         }
@@ -215,13 +155,7 @@ pub fn preflight(
     Ok(())
 }
 
-fn is_executable(path: &Path) -> bool {
-    std::fs::metadata(path)
-        .map(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
-}
-
-/// Spawns the injector for `target` and returns the running job.
+/// Spawns the injector for target and returns the running job.
 pub fn launch(
     target: &Target,
     artifacts: &Artifacts,
@@ -267,10 +201,10 @@ pub fn launch(
             );
 
             // Yama normally only lets a process trace its own descendants.
-            let elevate = crate::util::ptrace_needs_root(target.pid);
+            let elevate = util::ptrace_needs_root(target.pid);
             let mut command = if elevate {
-                let prompt = crate::util::pkexec_path().ok_or_else(|| {
-                    "ptrace needs root here but pkexec is not installed.                      Start OpenVape with sudo, or lower kernel.yama.ptrace_scope."
+                let prompt = util::pkexec_path().ok_or_else(|| {
+                    "ptrace needs root here but pkexec is not installed. Start OpenVape with sudo, or lower kernel.yama.ptrace_scope."
                         .to_string()
                 })?;
                 log.push(
@@ -319,7 +253,8 @@ pub fn interpret(mode: InjectMode, job: &Job) -> Result<String, String> {
 /// Watches the native bootstrap log until the payload reports that it is live.
 ///
 /// This is the only reliable confirmation: the injector returns as soon as the
-/// library is loaded, while the payload still has to attach to the render thread.
+/// library is loaded, while the payload still has to attach to the render
+/// thread.
 pub fn watch_bootstrap(pid: u32, artifacts: &Artifacts, tx: Sender<Msg>, cancel: CancelToken) {
     let candidates = artifacts.log_candidates(pid);
     let deadline = Instant::now() + Duration::from_secs(95);

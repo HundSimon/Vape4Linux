@@ -6,81 +6,45 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::runtime::{run_streamed, CancelToken, Job, LogBuffer, LogKind};
-use crate::util::{human_bytes, JavaRuntime};
+use crate::services::java::JavaRuntime;
+use crate::services::process::{run_streamed, CancelToken, Job, LogBuffer, LogKind};
+use crate::util::human_bytes;
 
-pub const SERVICE_REPOSITORY: &str = "https://github.com/OpenVapeCN/VapeService.git";
-pub const DEFAULT_HTTP_PORT: u16 = 8080;
-pub const DEFAULT_ZEUS_PORT: u16 = 8091;
+pub use crate::domain::service::{
+    ServiceConfig, BRIDGE_TOKEN, DEFAULT_HTTP_PORT, DEFAULT_ZEUS_PORT, SERVICE_REPOSITORY,
+};
 
-/// The access token the injected client presents.
-///
-/// The POSIX loader bootstrap is a stub that hands the payload the literal
-/// `"0"` (`native/loader_bootstrap_posix.c: vape_loader_access_token()`).
-/// VapeService documents that it creates an account for that token on first
-/// start, but nothing in the service does: accounts are only minted by
-/// `POST /loader/login` (which returns a random 48 hex digit token) or by the
-/// App Auth browser challenge, and `AccountRecord.developmentAccount()` is
-/// never called. Because `FileStore.requireAccount` rejects unknown tokens,
-/// every `/api/v1/0/...` request answers `{"successful":false,
-/// "error":"Invalid access token"}` and the Zeus handshake closes the socket.
-///
-/// The client then never reaches the REGISTERED state and shows
-/// "Error establishing connection / Unknown error", so the GUI provisions the
-/// account itself before starting the service.
-pub const BRIDGE_TOKEN: &str = "0";
-
-#[derive(Clone, PartialEq, Debug)]
-pub enum ServiceState {
-    Missing,
-    Building(String),
-    Starting,
-    Running,
-    External,
-    Stopped,
-    Failed(String),
-}
-
-impl ServiceState {
-    pub fn is_alive(&self) -> bool {
-        matches!(self, Self::Running | Self::External)
-    }
-    pub fn is_busy(&self) -> bool {
-        matches!(self, Self::Starting | Self::Building(_))
-    }
-}
-
-pub struct ServiceConfig {
-    pub java: JavaRuntime,
-    pub jar: PathBuf,
-    pub http_port: u16,
-    pub zeus_port: u16,
-    pub data_file: PathBuf,
-}
-
-impl ServiceConfig {
-    pub fn command(&self) -> Command {
-        let mut command = Command::new(&self.java.path);
-        command
-            .arg("-jar")
-            .arg(&self.jar)
-            .arg("--bind-address")
-            .arg("127.0.0.1")
-            .arg("--http-port")
-            .arg(self.http_port.to_string())
-            .arg("--zeus-port")
-            .arg(self.zeus_port.to_string())
-            .arg("--data-file")
-            .arg(&self.data_file);
-        command
-    }
+fn command(config: &ServiceConfig) -> Command {
+    let mut command = Command::new(&config.java_path);
+    command
+        .arg("-jar")
+        .arg(&config.jar)
+        .arg("--bind-address")
+        .arg("127.0.0.1")
+        .arg("--http-port")
+        .arg(config.http_port.to_string())
+        .arg("--zeus-port")
+        .arg(config.zeus_port.to_string())
+        .arg("--data-file")
+        .arg(&config.data_file);
+    command
 }
 
 pub fn launch(config: &ServiceConfig, log: &LogBuffer) -> std::io::Result<Job> {
     if let Some(parent) = config.data_file.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    Job::spawn("service", &mut config.command(), log, &[], true)
+    Job::spawn("service", &mut command(config), log, &[], true)
+}
+
+/// Copies a freshly built service jar next to the checkout's other artifacts.
+pub fn mirror_jar(jar: &Path, target_dir: &Path) {
+    if std::fs::create_dir_all(target_dir).is_err() {
+        return;
+    }
+    if let Some(name) = jar.file_name() {
+        let _ = std::fs::copy(jar, target_dir.join(name));
+    }
 }
 
 pub fn http_healthy(port: u16) -> bool {
@@ -243,7 +207,7 @@ pub fn build_injection_bundle(
     Ok(())
 }
 
-/// Turns `/usr/lib/jvm/java-17-openjdk/bin/java` into its JDK home.
+/// Turns /usr/lib/jvm/java-17-openjdk/bin/java into its JDK home.
 pub fn jdk_home(java: &JavaRuntime) -> PathBuf {
     java.path
         .parent()
@@ -289,7 +253,7 @@ pub fn check_bridge_account(port: u16) -> Result<(), String> {
     }
 }
 
-/// Creates the account for [`BRIDGE_TOKEN`] in the service data file.
+/// Creates the account for BRIDGE_TOKEN in the service data file.
 ///
 /// Must run while the service is stopped: it caches its store at startup.
 /// Returns whether the file was changed.
@@ -357,8 +321,8 @@ pub fn provision_bridge_account(data_file: &Path, log: &LogBuffer) -> Result<boo
     Ok(true)
 }
 
-/// Mirrors `AccountRecord.developmentAccount()` plus the service's own
-/// default settings, so the client finds every field it expects.
+/// Mirrors AccountRecord.developmentAccount() plus the service's own default
+/// settings, so the client finds every field it expects.
 fn development_account(user_id: i64) -> serde_json::Value {
     serde_json::json!({
         "userId": user_id,
@@ -394,7 +358,7 @@ fn development_account(user_id: i64) -> serde_json::Value {
     })
 }
 
-/// `yyyy-MM-dd'T'HH:mm:ss.SSSXXX` in UTC, the format the service writes.
+/// yyyy-MM-ddTHH:mm:ss.SSSXXX in UTC, the format the service writes.
 fn utc_timestamp() -> String {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -429,17 +393,4 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
         month_prime - 9
     } as u32;
     (if month <= 2 { year + 1 } else { year }, month, day)
-}
-
-/// Human readable one-liner for the service card.
-pub fn describe(state: &ServiceState, http_port: u16, zeus_port: u16) -> String {
-    match state {
-        ServiceState::Running => format!("127.0.0.1:{http_port} · Zeus {zeus_port}"),
-        ServiceState::External => format!("reusing 127.0.0.1:{http_port} · Zeus {zeus_port}"),
-        ServiceState::Starting => "waiting for the HTTP endpoint…".to_string(),
-        ServiceState::Building(step) => step.clone(),
-        ServiceState::Stopped => "not running".to_string(),
-        ServiceState::Missing => "not built yet".to_string(),
-        ServiceState::Failed(reason) => reason.clone(),
-    }
 }

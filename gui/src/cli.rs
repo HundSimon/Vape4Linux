@@ -11,10 +11,15 @@ use std::process::{Child, Command, ExitStatus};
 use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
 
-use crate::inject::{self, Artifacts, InjectMode};
-use crate::runtime::{Job, LogBuffer, LogKind, Msg};
-use crate::service::{self, ServiceConfig};
-use crate::targets::{self, Target};
+use crate::domain::config::Settings;
+use crate::domain::injection::{Artifacts, InjectMode};
+use crate::domain::service::ServiceConfig;
+use crate::domain::target::Target;
+use crate::services::discovery as targets;
+use crate::services::injection as inject;
+use crate::services::java;
+use crate::services::process::{CancelToken, Job, LogBuffer, LogKind, Msg};
+use crate::services::service;
 use crate::util;
 
 const HELP: &str = "\
@@ -156,20 +161,20 @@ fn start_wrapper_service(log: &LogBuffer, printed: &mut usize) -> Result<Wrapper
     let jar = util::find_service_jar(root.as_deref()).ok_or_else(|| {
         "the Vape service jar was not found; start OpenVape once to build it".to_string()
     })?;
-    let config = crate::app::Config::load();
+    let config = Settings::load();
     let java = config
         .java_path
         .as_deref()
         .map(PathBuf::from)
-        .and_then(|path| util::probe_java_path(&path))
-        .or_else(|| util::discover_java(17, None))
+        .and_then(|path| java::probe_java_path(&path))
+        .or_else(|| java::discover_java(17, None))
         .ok_or_else(|| "no Java 17+ runtime was found for the Vape service".to_string())?;
     let data_file = util::service_state_dir().join("vape-service.json");
     service::provision_bridge_account(&data_file, log)
         .map_err(|error| format!("could not provision the service account: {error}"))?;
 
     let service_config = ServiceConfig {
-        java,
+        java_path: java.path,
         jar,
         http_port: service::DEFAULT_HTTP_PORT,
         zeus_port: service::DEFAULT_ZEUS_PORT,
@@ -351,9 +356,7 @@ fn wait_for_world_ready(
     game: &mut Child,
     gate: Option<&mut WorldReadinessGate>,
 ) -> Option<ExitStatus> {
-    let Some(gate) = gate else {
-        return None;
-    };
+    let gate = gate?;
     println!("Minecraft 26.2 detected; waiting for a world to finish loading before injection…");
 
     loop {
@@ -395,7 +398,7 @@ fn inject_wrapped_target(
         eprintln!("openvape: the injection bundle was not found (build/injection)");
         return None;
     };
-    let Some(java) = util::discover_java(17, None) else {
+    let Some(java) = java::discover_java(17, None) else {
         eprintln!("openvape: no Java 17+ runtime found for the injector");
         return None;
     };
@@ -438,7 +441,7 @@ fn inject_wrapped_target(
 
     println!("Waiting for the payload to confirm (up to 95s)…");
     let (tx, rx) = std::sync::mpsc::channel();
-    let cancel = crate::runtime::CancelToken::new();
+    let cancel = CancelToken::new();
     inject::watch_bootstrap(target.pid, &artifacts, tx, cancel.clone());
     let deadline = Instant::now() + Duration::from_secs(100);
     loop {
@@ -525,7 +528,7 @@ fn wrap_game(command: &[String]) -> i32 {
             Ok(Some(target)) => match wait_for_world_ready(&mut game, world_gate.as_mut()) {
                 Some(status) => Some(status),
                 None => {
-                    let force = crate::app::Config::load().force_attach;
+                    let force = Settings::load().force_attach;
                     inject_wrapped_target(&mut game, &target, force, &log, &mut printed)
                 }
             },
@@ -557,11 +560,11 @@ fn wrap_game(command: &[String]) -> i32 {
 /// Repairs the service store so the injected payload can authenticate.
 fn provision_service(data_file: &std::path::Path) -> i32 {
     let log = LogBuffer::new();
-    match crate::service::provision_bridge_account(data_file, &log) {
+    match service::provision_bridge_account(data_file, &log) {
         Ok(true) => {
             println!(
                 "Provisioned access token \"{}\" in {}",
-                crate::service::BRIDGE_TOKEN,
+                service::BRIDGE_TOKEN,
                 data_file.display()
             );
             println!("Restart the service for the change to take effect.");
@@ -571,7 +574,7 @@ fn provision_service(data_file: &std::path::Path) -> i32 {
             println!(
                 "{} already has an account for access token \"{}\"",
                 data_file.display(),
-                crate::service::BRIDGE_TOKEN
+                service::BRIDGE_TOKEN
             );
             0
         }
@@ -592,10 +595,7 @@ fn list_targets() -> i32 {
         println!("No Minecraft JVM found for uid {}.", owner_uid());
         return 1;
     }
-    println!(
-        "{:<10} {:<16} {:<9} {}",
-        "PID", "KIND", "ATTACH", "EXECUTABLE"
-    );
+    println!("{:<10} {:<16} {:<9} EXECUTABLE", "PID", "KIND", "ATTACH");
     for target in &found {
         println!(
             "{:<10} {:<16} {:<9} {}",
@@ -640,7 +640,7 @@ fn inject(pid: u32, force: bool, wait: bool) -> i32 {
             return 2;
         }
     };
-    let java = match util::discover_java(17, None) {
+    let java = match java::discover_java(17, None) {
         Some(java) => java,
         None => {
             eprintln!("openvape: no Java 17+ runtime found");
@@ -691,14 +691,14 @@ fn inject(pid: u32, force: bool, wait: bool) -> i32 {
 
     println!("Waiting for the payload to confirm (up to 95s)…");
     let (tx, rx) = std::sync::mpsc::channel();
-    let cancel = crate::runtime::CancelToken::new();
+    let cancel = CancelToken::new();
     inject::watch_bootstrap(target.pid, &artifacts, tx, cancel);
     match rx.recv_timeout(Duration::from_secs(100)) {
-        Ok(crate::runtime::Msg::Bootstrap(Ok(_))) => {
+        Ok(Msg::Bootstrap(Ok(_))) => {
             println!("Verified: the agent is active in PID {}", target.pid);
             0
         }
-        Ok(crate::runtime::Msg::Bootstrap(Err(reason))) => {
+        Ok(Msg::Bootstrap(Err(reason))) => {
             eprintln!("openvape: {reason}");
             if let Some(tail) = inject::bootstrap_tail(target.pid, &artifacts, 8) {
                 eprintln!("--- native bootstrap log ---\n{tail}");

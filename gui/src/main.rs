@@ -7,11 +7,8 @@
 
 mod app;
 mod cli;
-mod inject;
-mod runtime;
-mod service;
-mod targets;
-mod theme;
+mod domain;
+mod services;
 mod ui;
 mod util;
 
@@ -55,8 +52,8 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title("OpenVape")
             .with_app_id("openvape")
-            .with_inner_size([760.0, 500.0])
-            .with_min_inner_size([640.0, 420.0])
+            .with_inner_size([780.0, 520.0])
+            .with_min_inner_size([640.0, 440.0])
             .with_decorations(false)
             .with_resizable(true),
         ..Default::default()

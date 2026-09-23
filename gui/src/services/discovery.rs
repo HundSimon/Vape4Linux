@@ -1,71 +1,11 @@
-//! Minecraft JVM discovery, mirroring the heuristics of `tools/inject.sh`.
+//! /proc scanning for Minecraft JVMs.
 //!
-//! Command lines are inspected in-process but never stored or shown: launcher
-//! arguments frequently contain account tokens.
+//! Command lines are inspected in-process to classify a process but are never
+//! stored or shown: launcher arguments frequently contain account tokens.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-/// A Java process that looks like a Minecraft client.
-#[derive(Clone, Debug)]
-pub struct Target {
-    pub pid: u32,
-    pub exe: PathBuf,
-    pub kind: &'static str,
-    pub attach_disabled: bool,
-}
-
-/// Markers taken verbatim from `tools/inject.sh`.
-const MARKERS: &[&str] = &[
-    "net.minecraft.client",
-    "knotclient",
-    "clientlaunchhandler",
-    "forgeclient",
-    "neoforgeclient",
-    "lunarclient",
-    "org.prismlauncher.entrypoint",
-    "newlaunch.jar",
-    "--gamedir",
-    "--assetsdir",
-];
-
-/// `*minecraft-*client.jar*` is a glob in the shell script.
-fn matches_minecraft_client_jar(lowercase: &str) -> bool {
-    let mut search = lowercase;
-    while let Some(index) = search.find("minecraft-") {
-        let rest = &search[index + "minecraft-".len()..];
-        if rest.contains("client.jar") {
-            return true;
-        }
-        search = rest;
-    }
-    false
-}
-
-fn classify(lowercase: &str) -> Option<&'static str> {
-    if lowercase.contains("lunarclient") {
-        Some("Lunar Client")
-    } else if lowercase.contains("org.prismlauncher.entrypoint") {
-        Some("Prism Launcher")
-    } else if lowercase.contains("neoforgeclient") {
-        Some("NeoForge")
-    } else if lowercase.contains("forgeclient") {
-        Some("Forge")
-    } else if lowercase.contains("knotclient") {
-        Some("Fabric")
-    } else if lowercase.contains("clientlaunchhandler") {
-        Some("Modded")
-    } else if lowercase.contains("net.minecraft.client") {
-        Some("Minecraft")
-    } else if lowercase.contains("newlaunch.jar") {
-        Some("Legacy launcher")
-    } else if matches_minecraft_client_jar(lowercase) {
-        Some("Minecraft")
-    } else if lowercase.contains("--gamedir") || lowercase.contains("--assetsdir") {
-        Some("Minecraft")
-    } else {
-        None
-    }
-}
+use crate::domain::target::{self, Target};
 
 fn read_cmdline(pid: u32) -> Option<String> {
     let raw = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
@@ -108,7 +48,7 @@ fn parse_parent_pid(stat: &str) -> Option<u32> {
         .ok()
 }
 
-/// Whether `pid` currently belongs to the process tree rooted at `ancestor`.
+/// Whether pid currently belongs to the process tree rooted at ancestor.
 ///
 /// Wrapper mode uses this to avoid selecting an unrelated Minecraft instance
 /// when another instance is already open.
@@ -151,18 +91,17 @@ pub fn inspect(pid: u32, owner_uid: u32) -> Result<Target, String> {
     let cmdline =
         read_cmdline(pid).ok_or_else(|| format!("Cannot read the command line of PID {pid}"))?;
     let lower = cmdline.to_lowercase();
-    let kind = classify(&lower).unwrap_or("Java process");
-    let attach_disabled = lower.contains("-xx:+disableattachmechanism");
+    let kind = target::classify(&lower).unwrap_or("Java process");
 
     Ok(Target {
         pid,
         exe,
         kind,
-        attach_disabled,
+        attach_disabled: target::attach_disabled(&lower),
     })
 }
 
-/// Scans `/proc` for every Minecraft JVM owned by `owner_uid`.
+/// Scans /proc for every Minecraft JVM owned by owner_uid.
 pub fn scan(owner_uid: u32) -> Vec<Target> {
     let mut found: Vec<Target> = Vec::new();
     let Ok(entries) = std::fs::read_dir("/proc") else {
@@ -193,17 +132,15 @@ pub fn scan(owner_uid: u32) -> Vec<Target> {
             continue;
         };
         let lower = cmdline.to_lowercase();
-        let is_target = MARKERS.iter().any(|marker| lower.contains(marker))
-            || matches_minecraft_client_jar(&lower);
-        if !is_target {
+        if !target::is_candidate(&lower) {
             continue;
         }
 
         found.push(Target {
             pid,
             exe,
-            kind: classify(&lower).unwrap_or("Minecraft"),
-            attach_disabled: lower.contains("-xx:+disableattachmechanism"),
+            kind: target::classify(&lower).unwrap_or("Minecraft"),
+            attach_disabled: target::attach_disabled(&lower),
         });
     }
 

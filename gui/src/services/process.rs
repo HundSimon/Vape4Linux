@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 
 use crate::util::strip_ansi;
 
+pub use crate::services::messages::Msg;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LogKind {
     Info,
@@ -71,19 +73,14 @@ impl LogBuffer {
             guard.clear();
         }
     }
-}
 
-/// Messages sent from worker threads back to the UI thread.
-pub enum Msg {
-    Health {
-        http: bool,
-        zeus: bool,
-    },
-    ServiceBuilt(Result<std::path::PathBuf, String>),
-    BundleBuilt(Result<(), String>),
-    Bootstrap(Result<String, String>),
-    /// Result of probing the service with the payload's access token.
-    BridgeAccount(Result<(), String>),
+    pub fn len(&self) -> usize {
+        self.inner.lock().map(|guard| guard.len()).unwrap_or(0)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
 }
 
 /// Handle for cancelling a blocking worker thread.
