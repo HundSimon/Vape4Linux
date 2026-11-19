@@ -7,7 +7,7 @@ use crate::core::registry::{Category, Module, ModuleInfo};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Clear Water",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Makes water clear when under water",
     default_key: None,
     visible_by_default: false,

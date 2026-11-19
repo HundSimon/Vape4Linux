@@ -15,7 +15,7 @@ use crate::core::value::{BoolValue, ColorValue, ValueRef};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Chams",
-    category: Category::Render,
+    category: Category::Hidden,
     description: "Render players through walls.",
     default_key: None,
     visible_by_default: true,

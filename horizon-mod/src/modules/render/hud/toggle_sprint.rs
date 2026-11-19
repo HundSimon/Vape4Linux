@@ -7,7 +7,7 @@ use crate::core::registry::{Category, Module, ModuleInfo};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Toggle Sprint",
-    category: Category::Render,
+    category: Category::Hud,
     description: "",
     default_key: None,
     visible_by_default: false,

@@ -11,7 +11,7 @@ use crate::core::value::{ModeValue, ValueRef};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Weather",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Change the weather",
     default_key: None,
     visible_by_default: false,

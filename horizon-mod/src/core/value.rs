@@ -350,7 +350,7 @@ fn snap(v: f64, min: f64, max: f64, step: f64) -> f64 {
     }
 }
 
-fn num_text(v: f64) -> String {
+pub fn num_text(v: f64) -> String {
     if v.fract() == 0.0 && v.abs() < 1e15 { format!("{}", v as i64) } else { format!("{v}") }
 }
 

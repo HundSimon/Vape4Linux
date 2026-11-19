@@ -10,7 +10,7 @@ use crate::core::registry::{Category, Module, ModuleInfo};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Inventory Blur",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Blurs the background while in an inventory",
     default_key: None,
     visible_by_default: false,

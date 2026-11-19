@@ -17,7 +17,7 @@ const CARDINAL: [&str; 8] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Compass",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Shows a compass indicating your direction",
     default_key: None,
     visible_by_default: false,

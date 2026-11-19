@@ -46,6 +46,11 @@ fn debug(state: &mut State, host: &dyn ClientHost, args: &[&str]) -> Result<Stri
     if args.first() == Some(&"probe") {
         return Ok(probe(host));
     }
+    if args.first() == Some(&"sprite") {
+        let name = args.get(1).copied().unwrap_or("openvape:vtest");
+        let found = mod_api::Identifier::parse(name).ok().and_then(|id| host.gui_sprite(&id));
+        return Ok(format!("{name}: {found:?} scale {:?}", host.gui_scale()));
+    }
     if let Some(name) = args.first() {
         let slot = state.registry.find(name).ok_or_else(|| format!("no module `{name}`"))?;
         return Ok(format!("{} on={} {}", slot.info().name, slot.enabled, slot.module.debug()));

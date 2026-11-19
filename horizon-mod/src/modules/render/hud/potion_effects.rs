@@ -15,7 +15,7 @@ const PREVIEW: [(&str, i32); 3] = [("minecraft:speed", 6500), ("minecraft:slowne
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Potion Status",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Shows your currently active potion effects",
     default_key: None,
     visible_by_default: false,

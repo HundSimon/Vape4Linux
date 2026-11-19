@@ -18,7 +18,7 @@ const ARROW_BOX: u32 = 0x911A_191A;
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Coords",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Shows your current XYZ coordinates",
     default_key: None,
     visible_by_default: false,

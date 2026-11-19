@@ -7,7 +7,7 @@ use crate::core::registry::{Category, Module, ModuleInfo};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "NoClickDelay",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Removes the click delay that normally occurs after missing an attack",
     default_key: None,
     visible_by_default: false,

@@ -9,7 +9,7 @@ use crate::render::world::{self, Aabb};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Block Overlay",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Highlights the block you're hovering by the specified color",
     default_key: None,
     visible_by_default: false,

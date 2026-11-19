@@ -18,7 +18,7 @@ const MAX_ROWS: usize = 15;
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Scoreboard",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Allows you to edit the Minecraft scoreboard",
     default_key: None,
     visible_by_default: false,

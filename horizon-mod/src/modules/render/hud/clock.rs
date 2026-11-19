@@ -15,7 +15,7 @@ const HAND: u32 = 0xFF06_A17E;
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Clock",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Draws a clock with the current real-world time",
     default_key: None,
     visible_by_default: false,

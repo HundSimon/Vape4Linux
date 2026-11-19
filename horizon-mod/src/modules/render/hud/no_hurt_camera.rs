@@ -7,7 +7,7 @@ use crate::core::registry::{Category, Module, ModuleInfo};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "NoHurtCam",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Disables the hurt camera shaking effect",
     default_key: None,
     visible_by_default: false,

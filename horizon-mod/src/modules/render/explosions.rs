@@ -14,7 +14,7 @@ use crate::render::world;
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Explosions",
-    category: Category::Render,
+    category: Category::Hidden,
     description: "Shows the explosion radius of TNT",
     default_key: None,
     visible_by_default: true,

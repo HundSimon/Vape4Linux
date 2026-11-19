@@ -16,7 +16,7 @@ const BROKEN_MS: u64 = 4000;
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Armor Status",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Shows your currently equipped armor, and its durability",
     default_key: None,
     visible_by_default: false,

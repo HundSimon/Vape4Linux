@@ -13,7 +13,7 @@ const SCALE: f32 = 1.2;
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "FPS",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Shows your current frames per second",
     default_key: None,
     visible_by_default: false,

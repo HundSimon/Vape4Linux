@@ -12,7 +12,7 @@ use crate::core::value::{ColorValue, ValueRef};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Hit Color",
-    category: Category::Render,
+    category: Category::Hidden,
     description: "Changes the color of damaged entities",
     default_key: None,
     visible_by_default: false,

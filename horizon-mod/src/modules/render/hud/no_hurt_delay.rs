@@ -7,7 +7,7 @@ use crate::core::registry::{Category, Module, ModuleInfo};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "NoJumpDelay",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Removes the delay between jumps when hitting a block above you",
     default_key: None,
     visible_by_default: false,

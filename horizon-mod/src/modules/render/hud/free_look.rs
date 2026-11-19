@@ -14,7 +14,7 @@ use crate::core::value::{BoolValue, ModeValue, NumberValue, ValueRef};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Freelook",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Freely rotates your perspective",
     default_key: None,
     visible_by_default: false,

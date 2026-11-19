@@ -11,7 +11,7 @@ const SIZE: [f32; 2] = [55.0, 55.0];
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Cooldown",
-    category: Category::Render,
+    category: Category::Hud,
     description: "",
     default_key: None,
     visible_by_default: false,

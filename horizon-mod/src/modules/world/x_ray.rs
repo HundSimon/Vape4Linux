@@ -15,7 +15,7 @@ use crate::core::value::{BoolValue, ListValue, NumberValue, ValueRef};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Xray",
-    category: Category::World,
+    category: Category::Hidden,
     description: "Renders whitelisted blocks through walls.",
     default_key: None,
     visible_by_default: true,

@@ -13,7 +13,7 @@ use crate::core::registry::{Category, Cx, Module, ModuleInfo};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Blockhit Animation",
-    category: Category::Render,
+    category: Category::Hidden,
     description: "Shows 1.7 style blockhit animation constantly when blockhitting",
     default_key: None,
     visible_by_default: false,

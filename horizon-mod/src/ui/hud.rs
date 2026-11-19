@@ -137,7 +137,7 @@ pub fn draw_array_list(registry: &mut Registry, anim: &mut ListAnimation, draw: 
     let mut rows: Vec<Row> = Vec::new();
     for slot in &registry.slots {
         let info = slot.info();
-        if !slot.enabled || info.color == 0 || info.category == Category::None || !slot.visible {
+        if !slot.enabled || info.color == 0 || matches!(info.category, Category::None | Category::Hud) || !slot.visible {
             continue;
         }
         if cfg.hide_modules.get() && cfg.hidden.contains(info.name) {

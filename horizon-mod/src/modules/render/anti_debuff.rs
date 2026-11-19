@@ -12,7 +12,7 @@ use crate::core::value::{BoolValue, ValueRef};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "AntiDebuff",
-    category: Category::Render,
+    category: Category::Hidden,
     description: "Removes negative visual potion effects",
     default_key: None,
     // setDefaultVisibility(false)

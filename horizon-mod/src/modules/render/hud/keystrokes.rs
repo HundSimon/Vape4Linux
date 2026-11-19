@@ -21,7 +21,7 @@ const ON_TEXT: u32 = 0xFF14_1414;
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Keystrokes",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Shows when your movement keys or mouse buttons are pressed\nAs well as mouse clicks per second",
     default_key: None,
     visible_by_default: false,

@@ -11,7 +11,7 @@ use crate::core::value::{NumberValue, ValueRef};
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Time Changer",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Sets the in-game world time",
     default_key: None,
     visible_by_default: false,

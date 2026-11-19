@@ -25,12 +25,19 @@ pub enum Category {
     World,
     Inventory,
     Other,
+    /// HUD and game tweaks (`HudModule`): listed in the HUD editor, not in a category frame.
+    Hud,
+    /// Modules the Java builds only for Minecraft 1.16.5 and older (Chams, XRay, Explosions,
+    /// AntiDebuff): kept for profiles and binds, never shown in the GUI.
+    Hidden,
     None,
 }
 
 impl Category {
-    pub const GUI: [Category; 6] =
-        [Category::Combat, Category::Render, Category::Utility, Category::World, Category::Inventory, Category::Other];
+    /// The category frames of the click GUI, in the main panel's order. `Other` has a frame only
+    /// in the Java's feature-disabled build, so it is left out.
+    pub const GUI: [Category; 5] =
+        [Category::Combat, Category::Render, Category::Utility, Category::World, Category::Inventory];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -40,6 +47,8 @@ impl Category {
             Category::World => "World",
             Category::Inventory => "Inventory",
             Category::Other => "Other",
+            Category::Hud => "HUD",
+            Category::Hidden => "Hidden",
             Category::None => "None",
         }
     }
@@ -50,7 +59,7 @@ impl Category {
             Category::Render => 0xFF87_0EA5,
             Category::Utility => 0xFF1B_9144,
             Category::World | Category::Inventory => 0xFF46_4910,
-            Category::Other => 0xFFDB_1585,
+            Category::Other | Category::Hud | Category::Hidden => 0xFFDB_1585,
             Category::None => 0xFFD3_881F,
         }
     }

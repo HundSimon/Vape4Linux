@@ -15,7 +15,7 @@ const HOLD_MS: u64 = 5000;
 
 static INFO: ModuleInfo = ModuleInfo {
     name: "Reach Display",
-    category: Category::Render,
+    category: Category::Hud,
     description: "Shows how far away your last attack was",
     default_key: None,
     visible_by_default: false,
