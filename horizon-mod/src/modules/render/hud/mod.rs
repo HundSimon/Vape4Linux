@@ -1,0 +1,23 @@
+//! HUD modules (Vape's `HudModule`s): drawn on the HUD layer with `ui::frame`.
+pub mod armor_status;
+pub mod block_overlay;
+pub mod block_render_color_override;
+pub mod blockhit_animation;
+pub mod clock;
+pub mod compass;
+pub mod cooldown;
+pub mod coordinates;
+pub mod fps_display;
+pub mod free_look;
+pub mod inventory_blur;
+pub mod keystrokes;
+pub mod no_click_delay;
+pub mod no_fog;
+pub mod no_hurt_camera;
+pub mod no_hurt_delay;
+pub mod potion_effects;
+pub mod reach_display;
+pub mod scoreboard;
+pub mod time_changer;
+pub mod toggle_sprint;
+pub mod weather_changer;

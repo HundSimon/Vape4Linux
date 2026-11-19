@@ -1,0 +1,104 @@
+//! Writes to the game, queued by modules inside hooks and run by the dispatcher once the registry
+//! lock is released, in a hook whose host allows writes.
+
+use mod_api::{ClientHost, ServerboundPlayPacket, Text};
+
+pub enum Action {
+    /// Turn the local player's view; the tick's own player sync sends it.
+    Rotate { yaw: f32, pitch: f32 },
+    /// One click of a vanilla gameplay mapping (`key.attack`, `key.use`, `key.hotbar.3`...).
+    Click(&'static str),
+    /// Hold or release a vanilla gameplay mapping.
+    Hold { key: &'static str, down: bool },
+    SelectSlot(u8),
+    SendPacket(ServerboundPlayPacket),
+    CloseScreen,
+    OpenModScreen,
+    CloseModScreen,
+    /// A line in this client's chat only.
+    Chat(String),
+    /// A chat message (or `/command`) sent to the server.
+    SendChat(String),
+    /// Ask `block_render_visibility` again and remesh (XRay toggled or its list changed).
+    RefreshRenderVisibility,
+}
+
+#[derive(Default)]
+pub struct Actions {
+    queue: Vec<Action>,
+    /// Mappings a module holds down, so they can all be let go of at once.
+    held: Vec<&'static str>,
+}
+
+impl Actions {
+    pub fn push(&mut self, action: Action) {
+        if let Action::Hold { key, down } = action {
+            self.held.retain(|k| *k != key);
+            if down {
+                self.held.push(key);
+            }
+        }
+        self.queue.push(action);
+    }
+
+    pub fn chat(&mut self, line: impl Into<String>) {
+        self.push(Action::Chat(line.into()));
+    }
+
+    /// Queue a release of every mapping a module is holding.
+    pub fn release_all(&mut self) {
+        for key in std::mem::take(&mut self.held) {
+            self.queue.push(Action::Hold { key, down: false });
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.queue.is_empty()
+    }
+
+    pub fn take(&mut self) -> Vec<Action> {
+        std::mem::take(&mut self.queue)
+    }
+}
+
+/// Runs queued actions. Errors are dropped: a refused write (no world, a screen open) is what a
+/// player's own press would get too.
+pub fn run(host: &mut dyn ClientHost, mod_id: &str, actions: Vec<Action>) {
+    for action in actions {
+        match action {
+            Action::Rotate { yaw, pitch } => {
+                let _ = host.set_local_rotation(yaw, pitch);
+            }
+            Action::Click(key) => {
+                let _ = host.click_mapping(key);
+            }
+            Action::Hold { key, down } => {
+                let _ = host.set_mapping_down(key, down);
+            }
+            Action::SelectSlot(slot) => {
+                let _ = host.select_hotbar_slot(slot);
+            }
+            Action::SendPacket(packet) => {
+                let _ = host.send_packet(packet);
+            }
+            Action::CloseScreen => {
+                host.close_screen();
+            }
+            Action::OpenModScreen => {
+                host.mod_screen_open(mod_id);
+            }
+            Action::CloseModScreen => {
+                host.mod_screen_close(mod_id);
+            }
+            Action::Chat(line) => {
+                let _ = host.chat_line(Text::literal(line));
+            }
+            Action::SendChat(line) => {
+                let _ = host.send_chat(&line);
+            }
+            Action::RefreshRenderVisibility => {
+                host.refresh_render_visibility();
+            }
+        }
+    }
+}
