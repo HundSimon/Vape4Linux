@@ -70,6 +70,9 @@ pub fn run(host: &mut dyn ClientHost, mod_id: &str, actions: Vec<Action>) {
                 let _ = host.set_local_rotation(yaw, pitch);
             }
             Action::Click(key) => {
+                if key == "key.attack" {
+                    super::local::reset_attack();
+                }
                 let _ = host.click_mapping(key);
             }
             Action::Hold { key, down } => {

@@ -6,7 +6,7 @@
 
 use std::collections::HashSet;
 
-use mod_api::{ClientHost, EntityOutlineEvent, EntityRef, Host};
+use mod_api::{ClientHost, EntityOutlineEvent, EntityRef};
 
 use super::entity_kit::rgba;
 use crate::core::registry::{Category, Cx, Module, ModuleInfo};
@@ -91,14 +91,14 @@ impl Module for Chams {
         self.visible.clear();
         self.tracked.clear();
         let Some(me) = Me::read(host) else { return };
-        let h: &dyn Host = host;
+        
         let need_los = self.colored.get() && self.behind_walls.get();
         for t in cx.positions.living.iter().filter(|t| t.kind == Kind::Player) {
             if self.hide_bots.get() && targets::is_bot(t) {
                 continue;
             }
             self.tracked.insert(t.entity);
-            if need_los && me.living.has_line_of_sight(h, t.entity) != Some(false) {
+            if need_los && crate::core::targets::can_see(host, &me, t) {
                 self.visible.insert(t.entity);
             }
         }

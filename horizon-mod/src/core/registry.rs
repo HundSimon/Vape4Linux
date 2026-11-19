@@ -152,6 +152,11 @@ pub trait Module: Send {
     /// The blur behind a screen (`menu_background`): `None` draws none.
     fn menu_background(&mut self, host: &dyn ClientHost, radius: &mut Option<f32>) {}
 
+    /// Diagnostics for `.debug <module>`.
+    fn debug(&self) -> String {
+        String::new()
+    }
+
     /// Profile data that is not a value (Search's block list), read from the profile object.
     fn profile_load(&mut self, profile: &mod_api::serde_json::Value) {}
     /// Adds this module's top-level keys to the profile object being saved.

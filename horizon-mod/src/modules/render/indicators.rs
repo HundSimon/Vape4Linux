@@ -209,7 +209,7 @@ impl Indicators {
             let (Some(pos), Some(motion)) = (e.position(h), e.velocity(h)) else { continue };
             // Stuck in the ground, or not moving sideways (fireballs excepted).
             if kind != Proj::Fireball {
-                if e.on_ground(h) == Some(true) || motion[0].abs() + motion[2].abs() < 1e-4 {
+                if e.on_ground(h).or_else(|| crate::core::local::seen(e.id()).map(|s| s.on_ground)) == Some(true) || motion[0].abs() + motion[2].abs() < 1e-4 {
                     continue;
                 }
                 if cx.positions.pair(e).is_some_and(|(old, cur)| old[0] == cur[0] && old[2] == cur[2]) {

@@ -30,6 +30,7 @@ pub fn run(state: &mut State, host: &dyn ClientHost, line: &str) {
         }
         "friend" | "f" => social_cmd(state, &args, true),
         "enemy" | "e" => social_cmd(state, &args, false),
+        "debug" | "d" => debug(state, host, &args),
         "help" => Ok(".t <module> · .set <module> <value> <x> · .bind <module> <key|none> · .mode <module> toggle|held · .values <module> · .list · .profile save|load|list [name] · .friend|.enemy [name] · .panic".into()),
         other => Err(format!("unknown command `{other}`, try .help")),
     };
@@ -38,6 +39,95 @@ pub fn run(state: &mut State, host: &dyn ClientHost, line: &str) {
         Err(e) => format!("§7[§bOpenVape§7]§c {e}"),
     };
     state.actions.chat(line);
+}
+
+/// `.debug`: the core's view of the game; `.debug <module>`: that module's own diagnostics.
+fn debug(state: &mut State, host: &dyn ClientHost, args: &[&str]) -> Result<String, String> {
+    if args.first() == Some(&"probe") {
+        return Ok(probe(host));
+    }
+    if let Some(name) = args.first() {
+        let slot = state.registry.find(name).ok_or_else(|| format!("no module `{name}`"))?;
+        return Ok(format!("{} on={} {}", slot.info().name, slot.enabled, slot.module.debug()));
+    }
+    let h: &dyn mod_api::Host = host;
+    let rot = host.local_player().and_then(|p| p.entity().rotation(h));
+    let near: Vec<String> = state
+        .positions
+        .living
+        .iter()
+        .take(4)
+        .map(|t| format!("{}({:?},{:.1})", t.type_id, t.kind, t.distance))
+        .collect();
+    Ok(format!(
+        "playing={} focused={} mouse={:?} rot={:?} crosshair={:?} rotation_owner={:?} living={} {}",
+        host.playing(),
+        host.window_focused(),
+        &state.mouse[..3],
+        rot,
+        host.crosshair_target().map(|c| match c {
+            mod_api::CrosshairTarget::Entity { .. } => "entity",
+            mod_api::CrosshairTarget::Block { .. } => "block",
+            #[allow(unreachable_patterns)]
+            _ => "other",
+        }),
+        state.claims.rotation.owner(),
+        state.positions.living.len(),
+        near.join(" ")
+    ))
+}
+
+/// `.debug probe`: which entity reads answer on this client, for the nearest few entities.
+fn probe(host: &dyn ClientHost) -> String {
+    let h: &dyn mod_api::Host = host;
+    let Some(me) = host.local_player().map(|p| p.entity()) else { return "no player".into() };
+    let Some(pos) = me.position(h) else { return "no pos".into() };
+    let Some(level) = me.level(h) else { return "no level".into() };
+    let r = 8.0;
+    let Some(list) = level.entities_in(h, [pos[0] - r, pos[1] - r, pos[2] - r], [pos[0] + r, pos[1] + r, pos[2] + r]) else {
+        return "entities_in None".into();
+    };
+    let mut out = format!("n={} ", list.len());
+    for e in list.into_iter().filter(|e| *e != me).take(3) {
+        let living = host.living(e);
+        let player: Option<()> = None;
+        out += &format!(
+            "[name={:?} kind={:?} class={:?} living={} player={} hp={:?} bbox={} ground={:?} invis={:?} sneak={:?} vel={:?}] ",
+            e.name(h),
+            e.kind(h).map(|k| k.id(h)),
+            e.classification(h),
+            living.is_some(),
+            player.is_some(),
+            living.and_then(|l| l.health(h)),
+            e.bounding_box(h).is_some(),
+            e.on_ground(h),
+            e.is_invisible(h),
+            e.is_shift_key_down(h),
+            e.velocity(h),
+        );
+    }
+    let me_p = host.local_player();
+    let ml = host.living(me);
+    out += &format!(
+        "ME: attack_scale={:?} ground={:?} inv_time={:?} dmg_cd={:?} sprinting={:?} crouch={:?} hp={:?} hand={:?} atk_speed={:?} effects={:?} slot={:?} hurt_ticks? body_yaw={:?} head_yaw={:?} tick_count={:?} fall_flying={:?} in_water={:?}",
+        me_p.and_then(|p| p.attack_strength_scale(h, 0.0)),
+        me.on_ground(h),
+        me.invulnerable_time(h),
+        me.damage_cooldown_time(h),
+        me.is_sprinting(h),
+        me.is_crouching(h),
+        ml.and_then(|l| l.health(h)),
+        ml.and_then(|l| l.hand_item(h, mod_api::Hand::Main)).map(|s| s.item().id(h)),
+        ml.and_then(|l| l.attribute_value(h, "minecraft:attack_speed")),
+        ml.and_then(|l| l.effects(h)).map(|e| e.len()),
+        me_p.and_then(|p| p.selected_slot(h)),
+        me.body_yaw(h),
+        me.head_yaw(h),
+        me.tick_count(h),
+        ml.and_then(|l| l.is_gliding(h)),
+        me.is_in_water(h),
+    );
+    out
 }
 
 fn module_arg<'a>(args: &[&'a str]) -> Result<&'a str, String> {
@@ -61,7 +151,10 @@ fn set(state: &mut State, args: &[&str]) -> Result<String, String> {
     let mut values = slot.module.values();
     let value = values
         .iter_mut()
-        .find(|v| v.meta().matches(id) || v.meta().name.replace(' ', "").eq_ignore_ascii_case(id))
+        .find(|v| {
+            let m = v.meta();
+            m.matches(id) || m.name.replace(' ', "").eq_ignore_ascii_case(id) || m.id.replace(' ', "").eq_ignore_ascii_case(id)
+        })
         .ok_or_else(|| format!("{module_name} has no value `{id}`"))?;
     value.parse_set(&text)?;
     Ok(format!("{module_name} {} = {}", value.meta().name, value.display()))

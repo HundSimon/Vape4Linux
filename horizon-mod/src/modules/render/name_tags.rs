@@ -220,14 +220,14 @@ impl NameTags {
             text.push_str(&format!(" §{}{}", health_code(pct), fmt1(half_round(hp))));
         }
         if g.effects.get() {
-            let a = t.living.absorption(h).unwrap_or(0.0);
+            let a = t.living.and_then(|l| l.absorption(h)).unwrap_or(0.0);
             if a > 0.0 {
                 text.push_str(&format!(" §6{}", fmt1(half_round(a))));
             }
         }
         if t.kind == Kind::Player && self.strength.get() {
-            if let Some(me) = me {
-                let theirs = score(host, t.living, true);
+            if let (Some(me), Some(living)) = (me, t.living) {
+                let theirs = score(host, living, true);
                 let mine = score(host, me, self.calculate_effects.get());
                 text.push(' ');
                 text.push_str(strength_label(mine, theirs));
@@ -238,7 +238,7 @@ impl NameTags {
 
     fn draw_effects(&self, host: &dyn ClientHost, draw: &mut dyn DrawContext, t: &Target, p: [f32; 2], k: f32) -> bool {
         let h: &dyn Host = host;
-        let list: Vec<_> = t.living.effects(h).unwrap_or_default().into_iter().filter(|e| e.duration > 0).collect();
+        let list: Vec<_> = t.living.and_then(|l| l.effects(h)).unwrap_or_default().into_iter().filter(|e| e.duration > 0).collect();
         if list.is_empty() {
             return false;
         }
@@ -266,15 +266,16 @@ impl NameTags {
     fn draw_equipment(&self, host: &dyn ClientHost, draw: &mut dyn DrawContext, t: &Target, p: [f32; 2], k: f32, shift: f32) {
         let h: &dyn Host = host;
         let mut stacks: Vec<(ItemStack, bool)> = Vec::new();
-        if let Some(s) = t.living.equipment(h, EquipmentSlot::MainHand) {
+        let Some(living) = t.living else { return };
+        if let Some(s) = living.equipment(h, EquipmentSlot::MainHand) {
             stacks.push((s, true));
         }
         for slot in ARMOR {
-            if let Some(s) = t.living.equipment(h, slot) {
+            if let Some(s) = living.equipment(h, slot) {
                 stacks.push((s, false));
             }
         }
-        if let Some(s) = t.living.equipment(h, EquipmentSlot::OffHand) {
+        if let Some(s) = living.equipment(h, EquipmentSlot::OffHand) {
             stacks.push((s, true));
         }
         if stacks.is_empty() {

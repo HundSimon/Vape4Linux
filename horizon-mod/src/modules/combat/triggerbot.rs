@@ -236,9 +236,8 @@ impl Triggerbot {
             return true;
         }
         let h: &dyn Host = host;
-        host.local_player()
-            .and_then(|p| p.attack_strength_scale(h, offset as f32))
-            .is_some_and(|s| s >= 1.0)
+        let scale = host.local_player().and_then(|p| p.attack_strength_scale(h, offset as f32));
+        scale.unwrap_or_else(|| crate::core::local::attack_scale(offset as f32)) >= 1.0
     }
 
     fn valid_entity(&self, host: &dyn ClientHost, me: &Me, cx: &Cx, entity: EntityRef) -> bool {
@@ -246,7 +245,7 @@ impl Triggerbot {
             return false;
         };
         let h: &dyn Host = host;
-        if self.shield_check.get() && t.kind == Kind::Player && t.living.is_blocking(h) == Some(true) {
+        if self.shield_check.get() && t.kind == Kind::Player && t.living.and_then(|l| l.is_blocking(h)) == Some(true) {
             return false;
         }
         targets::is_valid(&self.target_filter, &t, me, host, cx.social)
@@ -312,7 +311,7 @@ impl Module for Triggerbot {
 
     fn tick_pre(&mut self, host: &dyn ClientHost, cx: &mut Cx) {
         let Some(me) = Me::read(host) else { return };
-        let h: &dyn Host = host;
+        
         let y = me.pos[1];
         self.dy = self.last_y.map_or(0.0, |l| y - l);
         self.last_y = Some(y);
@@ -321,7 +320,7 @@ impl Module for Triggerbot {
         } else if self.dy < 0.0 {
             self.fall -= self.dy;
         }
-        let inv = me.entity.invulnerable_time(h).unwrap_or(0);
+        let inv = me.invulnerable_time;
         self.just_hurt = just_hurt(self.last_inv, inv);
         self.last_inv = inv;
         self.tick_extra = self.extra_delay.pick(cx.rng.unit());
@@ -369,6 +368,17 @@ impl Module for Triggerbot {
                 }
             }
         }
+    }
+
+    fn debug(&self) -> String {
+        format!(
+            "mouse_down={} attack_scale={:.2} skip_until={} attack_at={} inv={}",
+            self.mouse_down,
+            crate::core::local::attack_scale(0.0),
+            self.skip_until,
+            self.attack_at,
+            self.last_inv
+        )
     }
 
     fn mouse_button(&mut self, host: &dyn ClientHost, event: &mut MouseButtonPreEvent, cx: &mut Cx) -> Flow {

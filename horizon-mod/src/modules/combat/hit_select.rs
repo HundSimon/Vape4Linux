@@ -217,10 +217,10 @@ impl HitSelect {
         }
     }
 
-    fn track_hits(&mut self, host: &dyn ClientHost, now: u64) {
+    fn track_hits(&mut self, _host: &dyn ClientHost, now: u64) {
         let Some((entity, at)) = self.pending_hit else { return };
-        let h: &dyn Host = host;
-        if entity.invulnerable_time(h).unwrap_or(0) > 15 {
+        
+        if crate::core::local::invulnerable_of(entity) > 15 {
             self.delays.record(now.saturating_sub(at) as f64);
             self.pending_hit = None;
         } else if now.saturating_sub(at) >= 500 {
@@ -261,17 +261,17 @@ impl Module for HitSelect {
             cx.claims.hit_select_pause = false;
             return;
         };
-        let h: &dyn Host = host;
+        
         self.cancel_use = false;
         self.track_hits(host, cx.now);
         if self.velocity_seen {
             self.velocity_seen = false;
-            if me.entity.invulnerable_time(h).unwrap_or(0) > 10 {
+            if me.invulnerable_time > 10 {
                 self.active.velocity_ticks = VELOCITY_TICKS;
             }
         }
         if self.is_pause() {
-            let target = Self::crosshair_living(host).map(|e| e.invulnerable_time(h).unwrap_or(0));
+            let target = Self::crosshair_living(host).map(crate::core::local::invulnerable_of);
             let chance = self.chance.get();
             let rng = &mut *cx.rng;
             self.pause.step(target, me.on_ground, || roll_chance(rng, chance));
@@ -306,7 +306,7 @@ impl Module for HitSelect {
         let h: &dyn Host = host;
         let info = target.and_then(|e| {
             let pos = e.position(h)?;
-            Some((pos, (e.invulnerable_time(h).unwrap_or(0) - 10).max(0)))
+            Some((pos, (crate::core::local::invulnerable_of(e) - 10).max(0)))
         });
         let verdict = self.active.click(&ClickInput {
             on_ground: me.on_ground,

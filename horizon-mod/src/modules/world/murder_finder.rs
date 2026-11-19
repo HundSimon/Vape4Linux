@@ -125,7 +125,7 @@ impl Module for MurderFinder {
             if t.kind != Kind::Player || self.murderers.iter().any(|n| *n == t.name) {
                 continue;
             }
-            let Some(stack) = t.living.hand_item(h, Hand::Main) else { continue };
+            let Some(stack) = t.living.and_then(|l| l.hand_item(h, Hand::Main)) else { continue };
             if !self.is_weapon(host, &stack) {
                 continue;
             }

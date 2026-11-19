@@ -35,11 +35,20 @@ pub struct Explosions {
     blast_ring: BoolValue,
     /// Primed TNT near the player, read once a tick: entity and its fuse in ticks.
     tnt: Vec<(EntityRef, i32)>,
+    /// The tick each TNT was first seen on: the client has no age read.
+    first_seen: std::collections::HashMap<EntityRef, u64>,
+}
+
+impl Explosions {
+    fn age(&mut self, entity: EntityRef) -> i32 {
+        let now = crate::core::local::now_tick();
+        now.saturating_sub(*self.first_seen.entry(entity).or_insert(now)) as i32
+    }
 }
 
 impl Default for Explosions {
     fn default() -> Self {
-        Self { blast_ring: BoolValue::new("Blast ring", "Blast ring", true), tnt: Vec::new() }
+        Self { blast_ring: BoolValue::new("Blast ring", "Blast ring", true), tnt: Vec::new(), first_seen: Default::default() }
     }
 }
 
@@ -125,11 +134,13 @@ impl Module for Explosions {
         let h: &dyn Host = host;
         for (entity, type_id) in nearby_entities(host, &me, 64.0) {
             if type_id == "minecraft:tnt" {
-                let age = entity.tick_count(h).unwrap_or(0);
+                let age = entity.tick_count(h).unwrap_or_else(|| self.age(entity));
                 self.tnt.push((entity, FUSE - age));
             }
         }
         self.tnt.truncate(MAX_TNT);
+        let live: Vec<EntityRef> = self.tnt.iter().map(|(e, _)| *e).collect();
+        self.first_seen.retain(|e, _| live.contains(e));
     }
 
     fn world(

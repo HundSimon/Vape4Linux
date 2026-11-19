@@ -104,7 +104,7 @@ impl JumpReset {
         if self.jumping || Self::has_jump_boost(host, me) {
             return false;
         }
-        if self.water_check.get() && me.entity.is_in_water(h).unwrap_or(false) {
+        if self.water_check.get() && me.entity.fluid_heights(h).is_some_and(|f| f.iter().any(|(id, d)| id.ends_with("water") && *d > 0.0)) {
             return false;
         }
         if self.only_when_targeting.get() && !self.faced_by_opponent(host, me, cx) {
@@ -157,10 +157,10 @@ impl Module for JumpReset {
             self.packet_seen = false;
             return;
         };
-        let h: &dyn Host = host;
+        
         if self.packet_seen {
             self.packet_seen = false;
-            let hurt = me.entity.invulnerable_time(h).unwrap_or(0) > 10;
+            let hurt = me.invulnerable_time > 10;
             if hurt && suitable_velocity(me.velocity) && self.should_reduce(host, &me, cx) && !Self::jump_down(host) {
                 self.should_jump = true;
             }

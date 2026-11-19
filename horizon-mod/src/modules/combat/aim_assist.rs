@@ -743,6 +743,7 @@ struct Env {
 }
 
 pub struct AimAssist {
+    dbg: String,
     mode: ModeValue,
     target_filter: FilterValue,
     require_mouse_down: BoolValue,
@@ -772,6 +773,7 @@ pub struct AimAssist {
 impl Default for AimAssist {
     fn default() -> Self {
         Self {
+            dbg: String::new(),
             mode: ModeValue::new("Mode", "Mode", &["Simple", "Adaptive"], 0),
             target_filter: FilterValue::new("Target Settings AimAssist"),
             require_mouse_down: BoolValue::new("Require mouse down", "Require mouse down", true),
@@ -885,7 +887,7 @@ impl AimAssist {
         let h: &dyn Host = host;
         [EquipmentSlot::Head, EquipmentSlot::Chest, EquipmentSlot::Legs, EquipmentSlot::Feet]
             .into_iter()
-            .filter_map(|s| t.living.equipment(h, s))
+            .filter_map(|s| t.living.and_then(|l| l.equipment(h, s)))
             .map(|stack| armor_points(&stack.item().id(h)))
             .sum()
     }
@@ -1092,6 +1094,10 @@ impl Module for AimAssist {
         self.clear(cx.now);
     }
 
+    fn debug(&self) -> String {
+        self.dbg.clone()
+    }
+
     fn movement_input(&mut self, _: &dyn ClientHost, event: &mut MovementInputEvent) {
         self.strafe = f64::from(event.strafe);
     }
@@ -1117,6 +1123,15 @@ impl Module for AimAssist {
         for _ in 0..elapsed.min(MAX_STEPS) {
             self.tick(host, &env, cx);
         }
+        self.dbg = format!(
+            "elapsed={elapsed} targets={} valid={} target={:?} mouse0={} can_aim_item={} sens={:.2}",
+            env.targets.len(),
+            env.targets.iter().filter(|t| self.is_valid(host, &env, cx.social, t)).count(),
+            self.target.is_some(),
+            cx.mouse[0],
+            self.has_required_item(host, &env.me),
+            env.sens
+        );
 
         // The aim only runs while a target is held: a claim another module owns wins.
         if self.target.is_none() {

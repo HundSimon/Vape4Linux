@@ -147,7 +147,7 @@ impl Module for WTap {
         if self.tap.busy() {
             return Flow::Continue;
         }
-        if self.select_hits.get() && target.invulnerable_time(h).unwrap_or(0) > 14 {
+        if self.select_hits.get() && crate::core::local::invulnerable_of(target) > 14 {
             return Flow::Continue;
         }
         if self.chance.get() >= cx.rng.below(101) as f64 {

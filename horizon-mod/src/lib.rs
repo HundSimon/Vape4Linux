@@ -77,6 +77,8 @@ impl Hooks for OpenVape {
                 return;
             }
             state.first_load(host);
+            core::local::tick(host);
+            state.read_mapped(host);
             let now = host.millis();
             ui::clickgui::tick(state, host);
             let (registry, mut cx) = state.cx(now);
@@ -106,6 +108,7 @@ impl Hooks for OpenVape {
         let partial = event.world_partial_tick;
         self.with_writes(host, |state, host| {
             state.partial = partial;
+            state.read_mapped(host);
             if !state.loaded || host.local_player().is_none() {
                 return;
             }
@@ -134,6 +137,7 @@ impl Hooks for OpenVape {
     }
 
     fn client_level_unload(&self, host: &mut dyn ClientHost, _: &mut ClientLevelUnloadEvent<'_>) {
+        core::local::clear();
         self.with_writes(host, |state, host| {
             let (registry, mut cx) = state.cx(host.millis());
             for m in registry.enabled() {
@@ -172,6 +176,9 @@ impl Hooks for OpenVape {
             }
             if !host.playing() {
                 return Flow::Continue;
+            }
+            if event.button == 0 && event.pressed {
+                core::local::reset_attack();
             }
             let now = host.millis();
             let (registry, mut cx) = state.cx(now);
@@ -215,6 +222,7 @@ impl Hooks for OpenVape {
     }
 
     fn render_living_pre(&self, host: &dyn ClientHost, event: &mut RenderLivingPreEvent<'_>) -> Flow {
+        core::local::record(event.entity);
         self.with(|state| {
             any_cancel(state.registry.enabled().map(|m| m.render_living_pre(host, event)).collect::<Vec<_>>().into_iter())
         })
@@ -283,6 +291,7 @@ impl Hooks for OpenVape {
     }
 
     fn client_attack_target(&self, host: &mut dyn ClientHost, event: &mut ClientAttackTargetEvent<'_>) -> Flow {
+        core::local::reset_attack();
         self.with_writes(host, |state, host| {
             let (registry, mut cx) = state.cx(host.millis());
             any_cancel(registry.enabled().map(|m| m.attack_target(host, event, &mut cx)).collect::<Vec<_>>().into_iter())

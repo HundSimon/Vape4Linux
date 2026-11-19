@@ -53,7 +53,7 @@ impl Module for Sprint {
         let Some(me) = Me::read(host) else { return };
         let h: &dyn Host = host;
         let blocked = !host.playing() || cx.claims.movement_input.is_locked();
-        let invisible = me.entity.is_invisible(h).unwrap_or(false);
+        let invisible = me.entity.is_invisible(h).unwrap_or_else(|| me.living.effects(h).unwrap_or_default().iter().any(|e| e.id.id(h) == "minecraft:invisibility"));
         let sneaking = me.entity.is_shift_key_down(h).unwrap_or(false);
         let key_down = host.mapping("key.sprint").ok().flatten().is_some_and(|m| m.down);
         if should_press(blocked, self.cancel_invis.get(), invisible, sneaking, key_down) {

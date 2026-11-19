@@ -1,8 +1,9 @@
 //! The local player and the living entities around it, read once per call, and the target checks
 //! of `EntityTargetFilterValue` / `ClientSettings.is_valid_target` (spec `core.md` section 8).
 
-use mod_api::{ClientHost, EntityRef, EquipmentSlot, Host, LevelRef, LivingRef, MobCategory};
+use mod_api::{ClientHost, EntityRef, EquipmentSlot, Host, LevelRef, LivingRef};
 
+use super::local;
 use super::social::Social;
 use super::value::FilterValue;
 use crate::render::world::Aabb;
@@ -16,8 +17,12 @@ pub struct Me {
     pub eye: [f64; 3],
     /// `(yaw, pitch)`; yaw is unbounded, as the game keeps it.
     pub rotation: (f32, f32),
+    /// Worked out from the blocks under the player: the host does not answer it on a client.
     pub on_ground: bool,
     pub velocity: [f64; 3],
+    /// `invulnerableTime` (20 after a hit, counting down) and `hurtTime` (10), from `core::local`.
+    pub invulnerable_time: i32,
+    pub hurt_time: i32,
 }
 
 impl Me {
@@ -26,6 +31,7 @@ impl Me {
         let h: &dyn Host = host;
         let pos = entity.position(h)?;
         let [yaw, pitch] = entity.rotation(h)?;
+        let hurt = local::my_hurt();
         Some(Me {
             entity,
             living: host.living(entity)?,
@@ -33,8 +39,13 @@ impl Me {
             eye: entity.eye_position(h).unwrap_or([pos[0], pos[1] + 1.62, pos[2]]),
             pos,
             rotation: (yaw, pitch),
-            on_ground: entity.on_ground(h).unwrap_or(false),
+            on_ground: entity.on_ground(h).unwrap_or_else(|| {
+                let bbox = entity.bounding_box(h).unwrap_or([[pos[0] - 0.3, pos[1], pos[2] - 0.3], [pos[0] + 0.3, pos[1] + 1.8, pos[2] + 0.3]]);
+                super::world::on_ground(host, bbox, 0.01)
+            }),
             velocity: entity.velocity(h).unwrap_or_default(),
+            invulnerable_time: entity.invulnerable_time(h).unwrap_or(hurt.0),
+            hurt_time: hurt.1,
         })
     }
 }
@@ -55,7 +66,9 @@ pub enum Kind {
 
 pub struct Target {
     pub entity: EntityRef,
-    pub living: LivingRef,
+    /// None on a client for every entity but the local player: health, equipment and effects
+    /// of others are not readable there.
+    pub living: Option<LivingRef>,
     pub kind: Kind,
     /// Plain name (`getName`): the player name for players.
     pub name: String,
@@ -63,8 +76,13 @@ pub struct Target {
     pub type_id: String,
     pub pos: [f64; 3],
     pub bbox: Aabb,
+    /// The real health when readable (single player, a server-side read); else `max_health`.
     pub health: f32,
     pub max_health: f32,
+    pub health_known: bool,
+    /// From the last frame that drew it: ticks left of its hurt flash, and whether it stood.
+    pub hurt_time: i32,
+    pub on_ground: bool,
     /// Distance from the local player's position to the entity's position.
     pub distance: f64,
     pub invisible: bool,
@@ -92,17 +110,30 @@ impl Target {
     }
 }
 
-fn kind_of(host: &dyn Host, entity: EntityRef, type_id: &str) -> Kind {
-    if type_id == "minecraft:player" {
-        return Kind::Player;
-    }
-    match entity.classification(host) {
-        Some(MobCategory::Monster) => Kind::Mob,
-        Some(MobCategory::Creature) => Kind::Peaceful,
-        Some(MobCategory::Ambient) => Kind::Ambient,
-        _ if matches!(type_id, "minecraft:villager" | "minecraft:snow_golem") => Kind::Peaceful,
-        _ => Kind::Other,
-    }
+/// Vanilla's `MobCategory` of each living type (the host answers it only on a server), then the
+/// Java's mapping: `MONSTER` mobs, `CREATURE` peaceful, `AMBIENT` ambient, villagers and snow
+/// golems peaceful, the rest other. None for a type that is not living (items, arrows...).
+pub fn kind_of(type_id: &str) -> Option<Kind> {
+    let path = type_id.strip_prefix("minecraft:").unwrap_or(type_id);
+    Some(match path {
+        "player" => Kind::Player,
+        "zombie" | "husk" | "drowned" | "zombie_villager" | "skeleton" | "stray" | "bogged" | "wither_skeleton"
+        | "creeper" | "spider" | "cave_spider" | "enderman" | "endermite" | "silverfish" | "witch" | "blaze"
+        | "ghast" | "magma_cube" | "slime" | "phantom" | "guardian" | "elder_guardian" | "shulker" | "vex"
+        | "vindicator" | "evoker" | "pillager" | "ravager" | "illusioner" | "piglin" | "piglin_brute"
+        | "zombified_piglin" | "hoglin" | "zoglin" | "warden" | "breeze" | "creaking" | "ender_dragon"
+        | "wither" | "giant" | "parched" | "camel_husk" | "zombie_horse" | "zombie_nautilus" => Kind::Mob,
+        "pig" | "cow" | "sheep" | "chicken" | "horse" | "donkey" | "mule" | "skeleton_horse" | "llama"
+        | "trader_llama" | "rabbit" | "wolf" | "cat" | "ocelot" | "parrot" | "fox" | "panda" | "polar_bear"
+        | "turtle" | "bee" | "goat" | "frog" | "camel" | "sniffer" | "armadillo" | "mooshroom" | "strider"
+        | "allay" | "happy_ghast" | "nautilus" | "villager" | "snow_golem" => Kind::Peaceful,
+        "bat" => Kind::Ambient,
+        "iron_golem" | "copper_golem" | "armor_stand" | "wandering_trader" | "squid" | "glow_squid"
+        | "dolphin" | "cod" | "salmon" | "tropical_fish" | "pufferfish" | "tadpole" | "axolotl" | "mannequin" => {
+            Kind::Other
+        }
+        _ => return None,
+    })
 }
 
 /// The host reports an empty slot as `None`.
@@ -122,39 +153,60 @@ pub fn scan(host: &dyn ClientHost, me: &Me, radius: f64) -> Vec<Target> {
         if entity == me.entity {
             continue;
         }
-        let Some(living) = host.living(entity) else { continue };
+        let type_id = entity.kind(h).map(|k| k.id(h)).unwrap_or_default();
+        let living = host.living(entity);
+        let Some(kind) = kind_of(&type_id).or_else(|| living.map(|_| Kind::Other)) else { continue };
         let Some(pos) = entity.position(h) else { continue };
-        let health = living.health(h).unwrap_or(0.0);
-        if health <= 0.0 {
+        let seen = local::seen(entity.id());
+        if seen.is_some_and(|s| s.death_time > 0) {
+            continue;
+        }
+        let max_health = living.and_then(|l| l.max_health(h)).unwrap_or(20.0);
+        let real = living.and_then(|l| l.health(h));
+        if real.is_some_and(|hp| hp <= 0.0) {
             continue;
         }
         let distance = ((pos[0] - x).powi(2) + (pos[1] - y).powi(2) + (pos[2] - z).powi(2)).sqrt();
         if distance > radius {
             continue;
         }
-        let type_id = entity.kind(h).map(|k| k.id(h)).unwrap_or_default();
-        let kind = kind_of(h, entity, &type_id);
+        // Others' equipment is not readable on a client: they count as dressed and armed.
         let naked = kind == Kind::Player
-            && [EquipmentSlot::Head, EquipmentSlot::Chest, EquipmentSlot::Legs, EquipmentSlot::Feet]
-                .into_iter()
-                .all(|slot| is_empty(living.equipment(h, slot)));
+            && living.is_some_and(|l| {
+                [EquipmentSlot::Head, EquipmentSlot::Chest, EquipmentSlot::Legs, EquipmentSlot::Feet]
+                    .into_iter()
+                    .all(|slot| is_empty(l.equipment(h, slot)))
+            });
         out.push(Target {
             entity,
             living,
             kind,
             name: entity.name(h).unwrap_or_default(),
             bbox: entity.bounding_box(h).unwrap_or([pos, pos]),
-            health,
-            max_health: living.max_health(h).unwrap_or(20.0),
+            health: real.unwrap_or(max_health),
+            max_health,
+            health_known: real.is_some(),
+            hurt_time: seen.map_or(0, |s| s.hurt_time),
+            on_ground: seen.map_or_else(|| entity.on_ground(h).unwrap_or(true), |s| s.on_ground),
             distance,
             invisible: entity.is_invisible(h).unwrap_or(false),
-            empty_hand: is_empty(living.equipment(h, EquipmentSlot::MainHand)),
+            empty_hand: living.is_some_and(|l| is_empty(l.equipment(h, EquipmentSlot::MainHand))),
             naked,
             type_id,
             pos,
         });
     }
     out
+}
+
+/// `LivingEntity.hasLineOfSight`: eye to eye, through block collision shapes only.
+pub fn can_see(host: &dyn ClientHost, me: &Me, t: &Target) -> bool {
+    let h: &dyn Host = host;
+    if let Some(v) = me.living.has_line_of_sight(h, t.entity) {
+        return v;
+    }
+    let eye = t.entity.eye_position(h).unwrap_or_else(|| t.center());
+    super::world::line_clear(host, me.eye, eye)
 }
 
 /// Team detection (AntiBot's `Teams by color/server`) is not ported yet: nobody is a teammate.
@@ -178,7 +230,7 @@ pub fn is_valid(filter: &FilterValue, t: &Target, me: &Me, host: &dyn ClientHost
     if filter.ignore_invisible() && t.invisible_without_equipment() {
         return false;
     }
-    if filter.ignore_behind_walls() && me.living.has_line_of_sight(host, t.entity) == Some(false) {
+    if filter.ignore_behind_walls() && !can_see(host, me, t) {
         return false;
     }
     if t.kind == Kind::Player && social.is_friend(&t.name) {

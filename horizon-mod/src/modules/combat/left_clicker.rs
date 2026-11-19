@@ -5,7 +5,7 @@
 //! Reference module: values with dependent (prefixed) ids, a tick-pre state update, a per-frame
 //! click cycle, jitter through the sensitivity grid, and claims/signals from other modules.
 
-use mod_api::{ClientHost, CrosshairTarget, Host};
+use mod_api::{ClientHost, CrosshairTarget};
 
 use crate::core::actions::Action;
 use crate::core::clicks::{ClickCycle, Engine, Jitter, split};
@@ -110,8 +110,8 @@ impl LeftClicker {
     fn should_defer(&self, host: &dyn ClientHost, me: &Me, cx: &Cx) -> bool {
         match host.crosshair_target() {
             Some(CrosshairTarget::Entity { entity, .. }) => {
-                let h: &dyn Host = host;
-                cx.claims.hit_select_pause && me.on_ground && entity.invulnerable_time(h).unwrap_or(0) > 12
+                
+                cx.claims.hit_select_pause && me.on_ground && crate::core::local::invulnerable_of(entity) > 12
             }
             _ => self.trigger_mode.get() && host.playing(),
         }

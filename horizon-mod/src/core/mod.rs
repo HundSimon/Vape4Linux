@@ -5,6 +5,7 @@ pub mod command;
 pub mod control;
 pub mod items;
 pub mod keys;
+pub mod local;
 pub mod notify;
 pub mod profile;
 pub mod registry;
@@ -14,6 +15,7 @@ pub mod social;
 pub mod targets;
 pub mod track;
 pub mod value;
+pub mod world;
 
 use mod_api::ClientHost;
 
@@ -28,6 +30,8 @@ pub const MOD_ID: &str = "openvape";
 
 /// Everything the mod keeps between hooks, behind one lock in `lib.rs`.
 pub struct State {
+    /// `key.attack` and `key.use` held, read each tick and frame.
+    pub mapped: [bool; 2],
     pub registry: Registry,
     pub actions: Actions,
     pub notify: Notifications,
@@ -54,6 +58,7 @@ impl State {
         let mut registry = Registry::default();
         crate::modules::register_all(&mut registry);
         Self {
+            mapped: [false; 2],
             registry,
             actions: Actions::default(),
             notify: Notifications::new(),
@@ -72,8 +77,17 @@ impl State {
         }
     }
 
+    pub fn read_mapped(&mut self, host: &dyn ClientHost) {
+        let down = |k| host.mapping(k).ok().flatten().is_some_and(|m| m.down);
+        self.mapped = [down("key.attack"), down("key.use")];
+    }
+
     pub fn cx(&mut self, now: u64) -> (&mut Registry, Cx<'_>) {
-        let (mouse, partial) = (self.mouse, self.partial);
+        let (mut mouse, partial) = (self.mouse, self.partial);
+        // A press the raw mouse hook did not see (a rebound key, an automation tool) still
+        // counts while the attack or use mapping is down.
+        mouse[0] |= self.mapped[0];
+        mouse[1] |= self.mapped[1];
         let State { registry, actions, notify, claims, social, rng, positions, frames, .. } = self;
         (registry, Cx { actions, notify, claims, social, rng, positions, frames, mouse, partial, now })
     }

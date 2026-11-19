@@ -232,7 +232,7 @@ impl Module for Tracers {
                 .collect();
             if !focused.is_empty() {
                 for (i, e) in entries.iter_mut().enumerate() {
-                    let visible = me.as_ref().is_some_and(|m| m.living.has_line_of_sight(h, e.t.entity) != Some(false));
+                    let visible = me.as_ref().is_some_and(|m| crate::core::targets::can_see(host, m, &e.t));
                     if !visible {
                         continue;
                     }
