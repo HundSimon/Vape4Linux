@@ -129,6 +129,11 @@ pub trait Module: Send {
     }
 
     fn on_enable(&mut self, host: &dyn ClientHost, cx: &mut Cx) {}
+    /// Asked after each `tick_pre`: true turns the module off (Vape's `setEnabled(false)` from
+    /// inside a module, for one-shot modules).
+    fn wants_disable(&self) -> bool {
+        false
+    }
     fn on_disable(&mut self, host: &dyn ClientHost, cx: &mut Cx) {}
 
     fn tick_pre(&mut self, host: &dyn ClientHost, cx: &mut Cx) {}
@@ -273,6 +278,13 @@ impl Registry {
 
     pub fn gui_settings(&self) -> Option<&crate::ui::clickgui::GuiSettings> {
         self.slots.iter().find_map(|s| s.module.as_gui_settings())
+    }
+
+    /// Turns off the modules that asked to be (`Module::wants_disable`).
+    pub fn disable_requested(&mut self, host: &dyn ClientHost, cx: &mut Cx) {
+        for slot in self.slots.iter_mut().filter(|s| s.enabled && s.module.wants_disable()) {
+            Self::set_enabled(slot, false, host, cx);
+        }
     }
 
     pub fn disable_all(&mut self, host: &dyn ClientHost, cx: &mut Cx) {

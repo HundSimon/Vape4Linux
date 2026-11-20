@@ -3,6 +3,7 @@ pub mod bind;
 pub mod clicks;
 pub mod command;
 pub mod control;
+pub mod inventory;
 pub mod items;
 pub mod keys;
 pub mod local;

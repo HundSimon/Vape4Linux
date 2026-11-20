@@ -85,6 +85,7 @@ impl Hooks for OpenVape {
             for m in registry.enabled() {
                 m.tick_pre(host, &mut cx);
             }
+            registry.disable_requested(host, &mut cx);
             if state.dirty_since.is_some_and(|t| now.saturating_sub(t) > AUTOSAVE_MS) {
                 state.save(host);
             }

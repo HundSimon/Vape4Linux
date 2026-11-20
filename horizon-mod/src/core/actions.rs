@@ -1,7 +1,7 @@
 //! Writes to the game, queued by modules inside hooks and run by the dispatcher once the registry
 //! lock is released, in a hook whose host allows writes.
 
-use mod_api::{ClientHost, ServerboundPlayPacket, Text};
+use mod_api::{ClientHost, MenuClick, ServerboundPlayPacket, Text};
 
 pub enum Action {
     /// Turn the local player's view; the tick's own player sync sends it.
@@ -11,8 +11,13 @@ pub enum Action {
     /// Hold or release a vanilla gameplay mapping.
     Hold { key: &'static str, down: bool },
     SelectSlot(u8),
+    /// Clicks on the local player's open menu (the inventory menu when no container is open),
+    /// as one batch; refused when the menu changed since they were planned.
+    MenuClick(Vec<MenuClick>),
     SendPacket(ServerboundPlayPacket),
     CloseScreen,
+    /// Open the player inventory screen (Vape presses the inventory key).
+    OpenInventory,
     OpenModScreen,
     CloseModScreen,
     /// A line in this client's chat only.
@@ -80,6 +85,15 @@ pub fn run(host: &mut dyn ClientHost, mod_id: &str, actions: Vec<Action>) {
             }
             Action::SelectSlot(slot) => {
                 let _ = host.select_hotbar_slot(slot);
+            }
+            Action::OpenInventory => {
+                let _ = host.open_inventory();
+            }
+            Action::MenuClick(clicks) => {
+                let h: &dyn mod_api::Host = host;
+                if let Some(menu) = host.local_player().and_then(|p| p.container_menu(h)) {
+                    let _ = menu.click(host, &clicks);
+                }
             }
             Action::SendPacket(packet) => {
                 let _ = host.send_packet(packet);

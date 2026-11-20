@@ -140,6 +140,8 @@ pub struct Claims {
     pub render_pass: Lock,
     /// Leave the vanilla crosshair target alone.
     pub mouse_over_update: Lock,
+    /// An inventory module is clicking (`isOtherInventoryActionActive`): the others wait.
+    pub inventory: Lock,
     pub forward: Option<(Owner, Forward)>,
     /// Signals one module publishes for another, refreshed each tick by the publisher.
     /// HitSelect's pause mode is holding hits back (read by the left clicker).

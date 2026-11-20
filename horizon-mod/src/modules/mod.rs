@@ -20,21 +20,30 @@ pub fn register_all(registry: &mut Registry) {
     r(Box::new(combat::left_clicker::LeftClicker::default()));
     r(Box::new(combat::right_clicker::RightClicker::default()));
     r(Box::new(combat::jump_reset::JumpReset::default()));
+    r(Box::new(inventory::throwpot::Throwpot::default()));
+    r(Box::new(inventory::refill::Refill::default()));
     r(Box::new(render::tracers::Tracers::default()));
     r(Box::new(render::name_tags::NameTags::default()));
     r(Box::new(render::search::Search::default()));
     r(Box::new(render::esp::Esp::default()));
+    r(Box::new(world::chest_steal::ChestSteal::default()));
+    r(Box::new(world::fast_place::FastPlace::default()));
     r(Box::new(render::spawner_finder::SpawnerFinder::default()));
     r(Box::new(render::storage_esp::StorageEsp::default()));
     r(Box::new(render::fullbright::Fullbright::default()));
     r(Box::new(combat::w_tap::WTap::default()));
+    r(Box::new(inventory::auto_armor::AutoArmor::default()));
+    r(Box::new(inventory::throw_debuff::ThrowDebuff::default()));
+    r(Box::new(world::auto_tool::AutoTool::default()));
     r(Box::new(combat::aim_assist::AimAssist::default()));
     r(Box::new(render::trajectories::Trajectories::default()));
     r(Box::new(render::anti_debuff::AntiDebuff::default()));
     r(Box::new(render::projectiles::Projectiles::default()));
     r(Box::new(render::arrows::Arrows::default()));
+    r(Box::new(inventory::armor_switch::ArmorSwitch::default()));
     r(Box::new(render::item_esp::ItemEsp::default()));
     r(Box::new(render::prop_hunt::PropHunt::default()));
+    r(Box::new(world::parkour::Parkour::default()));
     r(Box::new(world::murder_finder::MurderFinder::default()));
     r(Box::new(render::indicators::Indicators::default()));
     r(Box::new(combat::sprint::Sprint::default()));
@@ -71,4 +80,6 @@ pub fn register_all(registry: &mut Registry) {
     // Not in ModManager's list.
     r(Box::new(hud::cooldown::CooldownHud::default()));
     r(Box::new(hud::toggle_sprint::HudModuleVisibilityEntry::default()));
+    // Not in ModManager's list either.
+    r(Box::new(inventory::auto_totem::AutoTotem::default()));
 }

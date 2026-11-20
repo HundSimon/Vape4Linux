@@ -46,6 +46,36 @@ fn debug(state: &mut State, host: &dyn ClientHost, args: &[&str]) -> Result<Stri
     if args.first() == Some(&"probe") {
         return Ok(probe(host));
     }
+    if args.first() == Some(&"quickmove") {
+        let slot: usize = args.get(1).and_then(|s| s.parse().ok()).ok_or("quickmove <slot>")?;
+        state.actions.push(crate::core::actions::Action::MenuClick(vec![mod_api::MenuClick::QuickMove { slot }]));
+        return Ok(format!("quick move {slot}"));
+    }
+    if args.first() == Some(&"item") {
+        let h: &dyn mod_api::Host = host;
+        let slot: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(36);
+        let menu = host.local_player().and_then(|p| p.container_menu(h)).ok_or("no menu")?;
+        let stack = menu.slot(h, slot).flatten().ok_or("empty")?;
+        let comps = stack.components().map(|c| format!("{:?}", c.as_nbt())).unwrap_or_default();
+        return Ok(format!("{} dmg {} {}", stack.item().id(h), stack.damage(), comps.chars().take(500).collect::<String>()));
+    }
+    if args.first() == Some(&"menu") {
+        let h: &dyn mod_api::Host = host;
+        let Some(player) = host.local_player() else { return Ok("no player".into()) };
+        let menu = player.container_menu(h);
+        let slots = menu.and_then(|m| m.slot_count(h));
+        let items: Vec<String> = menu
+            .map(|m| {
+                (0..slots.unwrap_or(0))
+                    .filter_map(|i| m.slot(h, i).flatten().map(|s| format!("{i}:{}x{}", s.item().id(h), s.count())))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let kinds = menu.and_then(|m| m.slot_kinds(host)).map(|k| k.len());
+        let kind = menu.and_then(|m| m.kind(h));
+        let screen = host.observed_screen_id();
+        return Ok(format!("menu {menu:?} slots {slots:?} kinds {kinds:?} kind {kind:?} screen {screen:?} sel {:?} {}", player.selected_slot(h), items.join(" ")));
+    }
     if args.first() == Some(&"sprite") {
         let name = args.get(1).copied().unwrap_or("openvape:vtest");
         let found = mod_api::Identifier::parse(name).ok().and_then(|id| host.gui_sprite(&id));
