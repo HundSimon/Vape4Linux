@@ -8,3 +8,4 @@ pub mod fast_place;
 pub mod parkour;
 pub mod chest_steal;
 pub mod mlg;
+pub mod safe_walk;

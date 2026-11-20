@@ -24,6 +24,10 @@ pub enum Action {
     Chat(String),
     /// A chat message (or `/command`) sent to the server.
     SendChat(String),
+    /// Add to the local player's velocity, in blocks a tick (`push_player`, each axis clamped to 4).
+    Push([f64; 3]),
+    /// Prefer this entity for the crosshair and attacks (`set_targeting`), None for the ray again.
+    Target(Option<mod_api::EntityRef>),
     /// Ask `block_render_visibility` again and remesh (XRay toggled or its list changed).
     RefreshRenderVisibility,
 }
@@ -112,6 +116,18 @@ pub fn run(host: &mut dyn ClientHost, mod_id: &str, actions: Vec<Action>) {
             }
             Action::SendChat(line) => {
                 let _ = host.send_chat(&line);
+            }
+            Action::Push(kick) => {
+                if kick.iter().any(|k| *k != 0.0) {
+                    host.push_player(kick.map(|k| k as f32));
+                }
+            }
+            Action::Target(entity) => {
+                let mut t = host.targeting();
+                if t.entity != entity {
+                    t.entity = entity;
+                    let _ = host.set_targeting(t);
+                }
             }
             Action::RefreshRenderVisibility => {
                 host.refresh_render_visibility();

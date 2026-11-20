@@ -9,5 +9,21 @@ capabilities = ["registries"]
 
 [native]
 game = "26.3"
-horizon = "dd67b76ff23e28c6d8e21859df600d31572f81a0"
+horizon = "5ef7734fdd854add5efd6817178be3c988d8d050"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+
+# The native route (src/native/): [[inject]] listeners at game points. Every target is listed in
+# src/native/TARGETS.md.
+
+[[inject]]
+id = "reach_range"
+at = "horizon_client::game::hand::Game<'_>::interaction_range"
+kind = "return"
+with = "reach_range"
+
+[[inject]]
+id = "keep_sprint"
+at = "horizon_client::game::enchant_effects::Game<'_>::stop_sprint_after_extra_knockback"
+kind = "head"
+with = "keep_sprint"

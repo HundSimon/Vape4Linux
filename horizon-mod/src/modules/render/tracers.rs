@@ -245,6 +245,14 @@ impl Module for Tracers {
                 }
             }
         }
+        // TargetFilter's "Recolor visuals": a player's team colour wins over every other colour.
+        for e in &mut entries {
+            if e.t.kind == crate::core::targets::Kind::Player
+                && let Some(rgb) = crate::core::teams::visual_color(&e.t.name)
+            {
+                e.color = 0xFF00_0000 | rgb;
+            }
+        }
         entries.reverse();
 
         let Some(cam) = host.camera() else { return };

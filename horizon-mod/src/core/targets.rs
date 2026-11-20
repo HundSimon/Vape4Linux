@@ -209,9 +209,9 @@ pub fn can_see(host: &dyn ClientHost, me: &Me, t: &Target) -> bool {
     super::world::line_clear(host, me.eye, eye)
 }
 
-/// Team detection (AntiBot's `Teams by color/server`) is not ported yet: nobody is a teammate.
-pub fn is_teammate(_host: &dyn ClientHost, _t: &Target) -> bool {
-    false
+/// TargetFilter's `Teams by color` (`core::teams`); its `Teams by server` has no client read.
+pub fn is_teammate(_host: &dyn ClientHost, t: &Target) -> bool {
+    t.kind == Kind::Player && super::teams::is_teammate(&t.name)
 }
 
 /// AntiBot's bot check is only active on the 1.7.10 branch of the Java: always false here.

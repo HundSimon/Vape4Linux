@@ -14,3 +14,6 @@ pub mod triggerbot;
 pub mod w_tap;
 pub mod auto_mace;
 pub mod crystal_aura;
+pub mod reach;
+pub mod silent_aura;
+pub mod hit_flick;

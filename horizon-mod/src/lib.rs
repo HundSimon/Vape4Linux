@@ -2,6 +2,10 @@
 //! `modules/`, the framework in `core/`. See `CLAUDE.md` and `../docs/horizon-rewrite-guide.md`.
 
 mod core;
+pub mod native;
+// `[[inject]]` listeners must sit at the crate root.
+#[cfg(not(debug_assertions))]
+pub use native::points::*;
 mod modules;
 mod render;
 mod ui;
@@ -12,7 +16,7 @@ use mod_api::{
     CameraPoseEvent, ClientAttackTargetEvent, ClientChatEvent, ClientHost, ClientLevelLoadEvent,
     ClientLevelUnloadEvent, ClientPacketEvent, ClientPacketSendEvent, ClientTickPostEvent, ClientTickPreEvent,
     ComputeFovEvent, EntityOutlineEvent, Flow, GuiLayer, GuiLayerDrawEvent, GuiLayerPlacement, Hooks,
-    InputKeyEvent, InteractionKeyMappingTriggeredEvent, LoopContext, PlaySoundEvent, MenuBackgroundEvent, KeyAction, MouseButtonPreEvent, MovementInputEvent,
+    InputKeyEvent, InteractionKeyMappingTriggeredEvent, LoopContext, PlaySoundEvent, PlayerStaysOnGroundSurfaceEvent, TickTargetMillisEvent, MenuBackgroundEvent, KeyAction, MouseButtonPreEvent, MovementInputEvent,
     RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RenderLevelStageEvent, RenderLivingPreEvent,
     RenderFramePreEvent, RenderNameTagEvent, ScreenCharTypedPreEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent,
     ScreenMouseButtonReleasedPreEvent, ScreenMouseDraggedPreEvent, ScreenMouseScrolledPreEvent,
@@ -251,6 +255,21 @@ impl Hooks for OpenVape {
         });
     }
 
+    fn tick_target_millis(&self, _: &dyn ClientHost, event: &mut TickTargetMillisEvent) {
+        // Timer: the knob is set by its module, so the registry is not taken once a frame.
+        let speed = native::TIMER.get();
+        if speed > 0.0 && speed != 1.0 {
+            event.millis = (f64::from(event.millis) / speed) as f32;
+        }
+    }
+
+    fn player_stays_on_ground_surface(&self, _: &dyn LoopContext, event: &mut PlayerStaysOnGroundSurfaceEvent) {
+        // SafeWalk: no host here, only the knob holding the local player's id.
+        if native::safe_walk(event.entity) {
+            event.staying = true;
+        }
+    }
+
     fn render_fog(&self, host: &dyn ClientHost, event: &mut RenderFogEvent<'_>) {
         self.with(|state| {
             for m in state.registry.enabled() {
@@ -289,6 +308,7 @@ impl Hooks for OpenVape {
     }
 
     fn client_packet(&self, host: &mut dyn ClientHost, event: &mut ClientPacketEvent<'_>) {
+        native::note_packet(&event.packet.id.to_string());
         self.with_writes(host, |state, host| {
             let (registry, mut cx) = state.cx(host.millis());
             for m in registry.enabled() {
@@ -382,3 +402,4 @@ impl Hooks for OpenVape {
 fn _registry_is_send(r: Registry) -> impl Send {
     r
 }
+
