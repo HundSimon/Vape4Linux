@@ -13,6 +13,7 @@ pub mod registry;
 pub mod rng;
 pub mod rotation;
 pub mod social;
+pub mod sounds;
 pub mod targets;
 pub mod track;
 pub mod value;

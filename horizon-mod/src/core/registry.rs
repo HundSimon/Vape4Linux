@@ -231,7 +231,7 @@ impl Registry {
 
     pub fn find(&mut self, name: &str) -> Option<&mut Slot> {
         let needle = name.replace([' ', '_', '-'], "");
-        self.slots.iter_mut().find(|s| s.info().name.replace(' ', "").eq_ignore_ascii_case(&needle))
+        self.slots.iter_mut().find(|s| s.info().name.replace([' ', '_', '-'], "").eq_ignore_ascii_case(&needle))
     }
 
     pub fn set_enabled(index: &mut Slot, on: bool, host: &dyn ClientHost, cx: &mut Cx) {

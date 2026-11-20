@@ -165,9 +165,11 @@ impl Module for LeftClicker {
         self.cycle.reset();
         self.breaking = false;
         self.release_mining(cx);
+        cx.claims.left_clicker_on = false;
     }
 
     fn tick_pre(&mut self, host: &dyn ClientHost, cx: &mut Cx) {
+        cx.claims.left_clicker_on = true;
         self.jitter.tick();
         let me = Me::read(host);
         let was_breaking = self.breaking;

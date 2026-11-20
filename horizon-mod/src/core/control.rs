@@ -148,6 +148,8 @@ pub struct Claims {
     pub hit_select_pause: bool,
     /// BlockHit wants `key.use` pressed with each left click.
     pub block_hit: bool,
+    /// LeftClicker is on: it does the clicking, so BlockHit's manual mode stands back.
+    pub left_clicker_on: bool,
 }
 
 impl Claims {

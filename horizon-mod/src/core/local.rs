@@ -34,6 +34,11 @@ struct Local {
     attack_ticker: i32,
     held: Option<String>,
     attack_speed: f64,
+    /// The local player's height at the last tick, its last change, and the blocks fallen since
+    /// it last stood (`fallDistance`, which a client host does not answer).
+    last_y: Option<f64>,
+    dy: f64,
+    fall: f64,
 }
 
 static LOCAL: Mutex<Option<Local>> = Mutex::new(None);
@@ -67,7 +72,13 @@ pub fn tick(host: &dyn ClientHost) {
     let health = living.and_then(|l| l.health(h));
     let held = living.and_then(|l| l.hand_item(h, Hand::Main)).map(|s| s.item().id(h));
     let speed = living.and_then(|l| l.attribute_value(h, "minecraft:attack_speed"));
+    let feet = super::targets::Me::read(host).map(|m| (m.pos[1], m.on_ground));
     with(|l| {
+        if let Some((y, ground)) = feet {
+            l.dy = l.last_y.map_or(0.0, |last| y - last);
+            l.fall = fall_step(l.fall, l.dy, ground);
+            l.last_y = Some(y);
+        }
         l.tick += 1;
         let now = l.tick;
         l.seen.retain(|_, s| now.saturating_sub(s.tick) <= 40);
@@ -115,6 +126,28 @@ pub fn my_hurt() -> (i32, i32) {
 /// (hurt time 10) and counting down with it; 0 when it was not drawn lately.
 pub fn invulnerable_of(entity: mod_api::EntityRef) -> i32 {
     seen(entity.id()).map_or(0, |s| if s.hurt_time > 0 { s.hurt_time + 10 } else { 0 })
+}
+
+/// One tick of `fallDistance`: grows by the drop, cleared on the ground.
+pub fn fall_step(fall: f64, dy: f64, on_ground: bool) -> f64 {
+    if on_ground {
+        0.0
+    } else if dy < 0.0 {
+        fall - dy
+    } else {
+        fall
+    }
+}
+
+/// The local player's `(height change last tick, fall distance)`.
+pub fn my_fall() -> (f64, f64) {
+    with(|l| (l.dy, l.fall))
+}
+
+/// `RotationUtil.u`: falling and has fallen 1.5 blocks, so a mace hit smashes.
+pub fn will_smash() -> bool {
+    let (dy, fall) = my_fall();
+    dy < 0.0 && fall >= 1.5
 }
 
 /// The client tick counter.

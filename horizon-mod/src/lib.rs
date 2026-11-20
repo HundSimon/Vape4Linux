@@ -12,7 +12,7 @@ use mod_api::{
     CameraPoseEvent, ClientAttackTargetEvent, ClientChatEvent, ClientHost, ClientLevelLoadEvent,
     ClientLevelUnloadEvent, ClientPacketEvent, ClientPacketSendEvent, ClientTickPostEvent, ClientTickPreEvent,
     ComputeFovEvent, EntityOutlineEvent, Flow, GuiLayer, GuiLayerDrawEvent, GuiLayerPlacement, Hooks,
-    InputKeyEvent, InteractionKeyMappingTriggeredEvent, MenuBackgroundEvent, KeyAction, MouseButtonPreEvent, MovementInputEvent,
+    InputKeyEvent, InteractionKeyMappingTriggeredEvent, LoopContext, PlaySoundEvent, MenuBackgroundEvent, KeyAction, MouseButtonPreEvent, MovementInputEvent,
     RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RenderLevelStageEvent, RenderLivingPreEvent,
     RenderFramePreEvent, RenderNameTagEvent, ScreenCharTypedPreEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent,
     ScreenMouseButtonReleasedPreEvent, ScreenMouseDraggedPreEvent, ScreenMouseScrolledPreEvent,
@@ -220,6 +220,12 @@ impl Hooks for OpenVape {
                 m.name_tag(host, event);
             }
         });
+    }
+
+    fn play_sound(&self, _: &dyn LoopContext, event: &mut PlaySoundEvent<'_>) {
+        if event.starting {
+            core::sounds::record(&event.original.identifier, event.original.position);
+        }
     }
 
     fn render_living_pre(&self, host: &dyn ClientHost, event: &mut RenderLivingPreEvent<'_>) -> Flow {

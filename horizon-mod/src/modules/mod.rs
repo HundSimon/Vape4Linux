@@ -33,6 +33,7 @@ pub fn register_all(registry: &mut Registry) {
     r(Box::new(render::fullbright::Fullbright::default()));
     r(Box::new(combat::w_tap::WTap::default()));
     r(Box::new(inventory::auto_armor::AutoArmor::default()));
+    r(Box::new(inventory::inv_cleaner::InvCleaner::default()));
     r(Box::new(inventory::throw_debuff::ThrowDebuff::default()));
     r(Box::new(world::auto_tool::AutoTool::default()));
     r(Box::new(combat::aim_assist::AimAssist::default()));
@@ -40,8 +41,11 @@ pub fn register_all(registry: &mut Registry) {
     r(Box::new(render::anti_debuff::AntiDebuff::default()));
     r(Box::new(render::projectiles::Projectiles::default()));
     r(Box::new(render::arrows::Arrows::default()));
+    r(Box::new(utility::auto_pearl::AutoPearl::default()));
+    r(Box::new(world::anti_afk::AntiAfk::default()));
     r(Box::new(inventory::armor_switch::ArmorSwitch::default()));
     r(Box::new(render::item_esp::ItemEsp::default()));
+    r(Box::new(world::mlg::Mlg::default()));
     r(Box::new(render::prop_hunt::PropHunt::default()));
     r(Box::new(world::parkour::Parkour::default()));
     r(Box::new(world::murder_finder::MurderFinder::default()));
@@ -49,13 +53,23 @@ pub fn register_all(registry: &mut Registry) {
     r(Box::new(combat::sprint::Sprint::default()));
     r(Box::new(render::health::Health::default()));
     r(Box::new(combat::hit_select::HitSelect::default()));
+    r(Box::new(combat::block_hit::BlockHitMod::default()));
     r(Box::new(combat::no_item_release::NoItemRelease::default()));
     r(Box::new(render::bed_plates::BedPlates::default()));
     r(Box::new(render::explosions::Explosions::default()));
     r(Box::new(render::chams::Chams::default()));
     r(Box::new(world::x_ray::XRay::default()));
     r(Box::new(render::freecam::Freecam::default()));
+    r(Box::new(world::auto_fish::AutoFish::default()));
     r(Box::new(combat::triggerbot::Triggerbot::default()));
+    r(Box::new(combat::hit_swap::HitSwap::default()));
+    r(Box::new(combat::auto_mace::AutoMace::default()));
+    r(Box::new(utility::auto_anchor::AutoAnchor::default()));
+    r(Box::new(utility::wind_charge::WindCharge::default()));
+    r(Box::new(combat::crystal_aura::CrystalAura::default()));
+    r(Box::new(inventory::auto_totem::AutoTotem::default()));
+    r(Box::new(combat::shield_breaker::ShieldBreaker::default()));
+    r(Box::new(utility::pearl_catch::PearlCatch::default()));
     r(Box::new(crate::ui::hud::TextGui::default()));
     r(Box::new(hud::free_look::FreeLookHudModule::default()));
     r(Box::new(hud::no_click_delay::NoClickDelayHudModule::default()));
@@ -80,6 +94,4 @@ pub fn register_all(registry: &mut Registry) {
     // Not in ModManager's list.
     r(Box::new(hud::cooldown::CooldownHud::default()));
     r(Box::new(hud::toggle_sprint::HudModuleVisibilityEntry::default()));
-    // Not in ModManager's list either.
-    r(Box::new(inventory::auto_totem::AutoTotem::default()));
 }

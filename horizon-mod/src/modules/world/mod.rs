@@ -1,7 +1,10 @@
 //! world modules.
 pub mod murder_finder;
 pub mod x_ray;
+pub mod anti_afk;
+pub mod auto_fish;
 pub mod auto_tool;
 pub mod fast_place;
 pub mod parkour;
 pub mod chest_steal;
+pub mod mlg;
