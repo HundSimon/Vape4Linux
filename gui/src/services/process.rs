@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -33,6 +33,7 @@ const LOG_CAPACITY: usize = 900;
 #[derive(Clone, Default)]
 pub struct LogBuffer {
     inner: Arc<Mutex<VecDeque<LogLine>>>,
+    revision: Arc<AtomicU64>,
 }
 
 impl LogBuffer {
@@ -59,6 +60,7 @@ impl LogBuffer {
         while guard.len() > LOG_CAPACITY {
             guard.pop_front();
         }
+        self.revision.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn snapshot(&self) -> Vec<LogLine> {
@@ -71,15 +73,12 @@ impl LogBuffer {
     pub fn clear(&self) {
         if let Ok(mut guard) = self.inner.lock() {
             guard.clear();
+            self.revision.fetch_add(1, Ordering::Relaxed);
         }
     }
 
-    pub fn len(&self) -> usize {
-        self.inner.lock().map(|guard| guard.len()).unwrap_or(0)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Relaxed)
     }
 }
 

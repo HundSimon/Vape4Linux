@@ -140,10 +140,13 @@ pub fn preflight(
             return Err(format!("Java runtime not found: {}", java.path.display()));
         }
         if target.attach_disabled {
-            return Err(
-                "This JVM was started with -XX:+DisableAttachMechanism. Use force mode, or enable attach in the launcher and restart the game."
-                    .to_string(),
-            );
+            let detail = if target.kind == "Lunar Client" {
+                crate::services::lunar::attach_hint()
+            } else {
+                "This JVM was started with -XX:+DisableAttachMechanism. Use force mode, or start the client without that flag and restart the game."
+                    .to_string()
+            };
+            return Err(format!("Attach is unavailable for PID {}: {detail}", target.pid));
         }
     }
     if mode == InjectMode::Force && !is_executable(&artifacts.force_binary) {

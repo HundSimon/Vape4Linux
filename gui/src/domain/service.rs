@@ -42,10 +42,6 @@ impl ServiceState {
     pub fn is_busy(&self) -> bool {
         matches!(self, Self::Starting | Self::Building(_))
     }
-
-    pub fn is_failed(&self) -> bool {
-        matches!(self, Self::Failed(_))
-    }
 }
 
 /// Everything needed to launch the service process.

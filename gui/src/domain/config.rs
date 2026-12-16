@@ -15,18 +15,6 @@ pub enum ThemeMode {
     Dark,
 }
 
-impl ThemeMode {
-    pub const ALL: [ThemeMode; 3] = [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::System => "System",
-            Self::Light => "Light",
-            Self::Dark => "Dark",
-        }
-    }
-}
-
 /// Everything the user can change. Every field has a sensible default, so a
 /// missing or partial file still loads.
 #[derive(Serialize, Deserialize, Clone, Debug)]

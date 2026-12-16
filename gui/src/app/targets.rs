@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use super::App;
-use crate::domain::injection::{Outcome, Phase};
+use crate::domain::injection::Outcome;
 use crate::domain::target::Target;
 use crate::services::discovery;
 use crate::services::process::Msg;
@@ -47,20 +47,5 @@ impl App {
 
     pub(crate) fn injection_outcome(&self) -> Option<&Outcome> {
         self.outcomes.get(&self.inject_target?)
-    }
-
-    /// Counts of verified, in-flight and failed injections, for the rail legend.
-    pub(crate) fn outcome_counts(&self) -> (usize, usize, usize) {
-        let mut verified = 0;
-        let mut loading = 0;
-        let mut failed = 0;
-        for outcome in self.outcomes.values() {
-            match outcome.phase {
-                Phase::Verified => verified += 1,
-                Phase::Injecting | Phase::Loaded => loading += 1,
-                Phase::Failed => failed += 1,
-            }
-        }
-        (verified, loading, failed)
     }
 }

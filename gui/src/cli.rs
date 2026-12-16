@@ -18,6 +18,7 @@ use crate::domain::target::Target;
 use crate::services::discovery as targets;
 use crate::services::injection as inject;
 use crate::services::java;
+use crate::services::lunar;
 use crate::services::process::{CancelToken, Job, LogBuffer, LogKind, Msg};
 use crate::services::service;
 use crate::util;
@@ -31,6 +32,8 @@ USAGE:
     openvape --inject <pid>  inject into a PID (add --force for ptrace)
     openvape --wrap [--] COMMAND [ARG...]
                              supervise a launcher-provided game command
+    openvape --lunar-attach  allow HotSpot Attach in Lunar Client, then stop
+    openvape --lunar-status  report the Lunar Client attach setting
 
 OPTIONS:
     -l, --list        list candidate Minecraft processes
@@ -63,6 +66,8 @@ pub fn dispatch(args: &[String]) -> Option<i32> {
     let mut force = false;
     let mut wait = true;
     let mut provision: Option<Option<String>> = None;
+    let mut lunar_attach = false;
+    let mut lunar_status = false;
 
     let mut index = 0;
     while index < args.len() {
@@ -74,6 +79,8 @@ pub fn dispatch(args: &[String]) -> Option<i32> {
             "-l" | "--list" => list = true,
             "-f" | "--force" => force = true,
             "-q" | "--no-wait" => wait = false,
+            "--lunar-attach" | "--enable-lunar-attach" => lunar_attach = true,
+            "--lunar-status" => lunar_status = true,
             "--provision-service" => {
                 // The path is optional: default to the store the GUI manages.
                 let next = args.get(index + 1).filter(|value| !value.starts_with('-'));
@@ -101,6 +108,9 @@ pub fn dispatch(args: &[String]) -> Option<i32> {
         index += 1;
     }
 
+    if lunar_attach || lunar_status {
+        return Some(lunar_settings(lunar_attach));
+    }
     if let Some(path) = provision {
         let data_file = path
             .map(std::path::PathBuf::from)
@@ -587,6 +597,70 @@ fn provision_service(data_file: &std::path::Path) -> i32 {
 
 fn owner_uid() -> u32 {
     util::target_owner_uid()
+}
+
+/// Prints the Lunar Client attach setting and, when asked, repairs it.
+///
+/// Lunar 3.8 rewrote `launcher.json` without `settings.enableAttach`, so every
+/// game launch carries `-XX:+DisableAttachMechanism` and the Attach strategy
+/// fails. Unblocking it needs one stored flag and a fresh game launch.
+fn lunar_settings(repair: bool) -> i32 {
+    let path = lunar::settings_path();
+    println!("Lunar Client settings: {}", path.display());
+
+    let current = match lunar::attach_enabled(&path) {
+        Ok(current) => current,
+        Err(error) => {
+            eprintln!("openvape: {error}");
+            return 1;
+        }
+    };
+    match current {
+        Some(true) => println!("settings.enableAttach: true"),
+        Some(false) => println!("settings.enableAttach: false (game starts with attach disabled)"),
+        None => println!(
+            "settings.enableAttach: missing (game starts with attach disabled; this is the \
+             post-migration Lunar 3.8 default)"
+        ),
+    }
+    if lunar::launcher_running() {
+        println!(
+            "The Lunar Client launcher is running. Quit it completely before injecting so it \
+             cannot rewrite the file."
+        );
+    }
+
+    if !repair {
+        if current == Some(true) {
+            return 0;
+        }
+        println!("Run `openvape --lunar-attach` to allow Attach on the next launch.");
+        return 0;
+    }
+
+    match lunar::enable_attach(&path) {
+        Ok(outcome) => {
+            println!("{}", outcome.message());
+            if outcome.wrote() {
+                println!(
+                    "Quit the Lunar Client launcher and the game completely, relaunch, then \
+                     inject with Attach (or the GUI's default mode)."
+                );
+                if lunar::launcher_running() {
+                    println!(
+                        "The launcher was still running while the file was written; its own save \
+                         on exit can drop the entry. Re-run `openvape --lunar-status` after quitting \
+                         it to confirm, and run `openvape --lunar-attach` again if it is gone."
+                    );
+                }
+            }
+            0
+        }
+        Err(error) => {
+            eprintln!("openvape: {error}");
+            1
+        }
+    }
 }
 
 fn list_targets() -> i32 {

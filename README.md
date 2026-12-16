@@ -1,5 +1,19 @@
 # Linux native-agent port
 
+## Desktop app
+
+OpenVape's desktop client uses GTK 4 and libadwaita. Build and run it with:
+
+```sh
+cd gui
+cargo run --release
+```
+
+The window lists running Minecraft clients, shows injection progress, provides
+searchable activity, and keeps service, injection, and appearance controls in
+Settings. It follows the desktop color scheme by default. The existing
+`openvape --list`, `--inject`, and `--wrap` commands use the same backend.
+
 The Linux build uses HotSpot's supported Attach API rather than remote
 `ptrace`/`dlopen` injection.  Its native library exports `Agent_OnAttach`,
 initializes JVMTI, adds the payload JAR to the Minecraft class-loader search,
