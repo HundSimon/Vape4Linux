@@ -52,14 +52,19 @@ die() {
 }
 
 usage() {
-    printf '%sUsage:%s %s [--force] [minecraft-java-pid]\n' "$bold" "$reset" "$0" >&2
+    printf '%sUsage:%s %s [--force] [--lunar-attach] [minecraft-java-pid]\n' "$bold" "$reset" "$0" >&2
 }
 
 force=false
-if (($# > 0)) && [[ $1 == --force ]]; then
-    force=true
+lunar_attach=false
+while (($# > 0)); do
+    case $1 in
+        --force) force=true ;;
+        --lunar-attach | --enable-lunar-attach) lunar_attach=true ;;
+        *) break ;;
+    esac
     shift
-fi
+done
 target_owner_uid=$(id -u)
 if [[ $force == true && $EUID -eq 0 && ${SUDO_UID:-} =~ ^[0-9]+$ ]]; then
     target_owner_uid=$SUDO_UID
@@ -136,6 +141,10 @@ choose_target_pid() {
 
 print_banner
 
+if [[ $lunar_attach == true ]]; then
+    exec "$project_root/tools/lunar-attach.sh"
+fi
+
 if (($# > 1)); then
     usage
     exit 2
@@ -189,10 +198,16 @@ if [[ $force == false ]]; then
 The JVM was started with -XX:+DisableAttachMechanism.
 HotSpot Attach cannot be enabled after that JVM has started.
 
-For Lunar Client, set settings.enableAttach to true in:
-  $HOME/.lunarclient/settings/launcher.json
+Lunar Client 3.7/3.8 adds that flag (and _JAVA_OPTIONS, JAVA_TOOL_OPTIONS,
+JDK_JAVA_OPTIONS) whenever its settings.enableAttach entry is false, and the
+3.8 settings migration drops the entry from launcher.json. Allow it once, then
+relaunch the game:
 
-Then fully restart the Minecraft game, or rerun this script with --force.
+  $0 --lunar-attach
+  # or: $project_root/tools/lunar-attach.sh
+
+Afterwards start Lunar Client again and rerun this script without --force.
+Injection through ptrace (--force) remains available without that change.
 EOF
             exit 1
         fi

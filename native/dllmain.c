@@ -699,6 +699,64 @@ static int install_fabric_payload_search(
     return 1;
 }
 
+/* Lunar Client 3.8 replaced the Fabric/Knot runtime with its own obfuscated
+ * URLClassLoader, so a successful append no longer announces itself through
+ * the Fabric branch. Name the loader the payload actually landed in, and stop
+ * early when that loader cannot resolve the payload: a silent append followed
+ * by a later "Minecraft client/render thread was not found" timeout hides the
+ * real reason an injection after a client update failed. */
+static void vape_log_payload_loader(JNIEnv *env, jobject loader) {
+    jclass runtime_class;
+    jclass class_class;
+    jmethodID get_name;
+    jstring name;
+    const char *utf8;
+    if (env == NULL || loader == NULL) return;
+    runtime_class = (*env)->GetObjectClass(env, loader);
+    class_class = (*env)->FindClass(env, "java/lang/Class");
+    get_name = class_class == NULL ? NULL
+            : (*env)->GetMethodID(env, class_class, "getName",
+                "()Ljava/lang/String;");
+    if (runtime_class == NULL || get_name == NULL) {
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        return;
+    }
+    name = (jstring)(*env)->CallObjectMethod(env, runtime_class, get_name);
+    if (name == NULL || (*env)->ExceptionCheck(env)) {
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        if (name != NULL) (*env)->DeleteLocalRef(env, name);
+        return;
+    }
+    utf8 = (*env)->GetStringUTFChars(env, name, NULL);
+    if (utf8 != NULL) {
+        vape_log(L"appended product JAR to %hs URL search", utf8);
+        (*env)->ReleaseStringUTFChars(env, name, utf8);
+    }
+    (*env)->DeleteLocalRef(env, name);
+}
+
+static int loader_resolves_payload(JNIEnv *env, jobject loader) {
+    jclass loader_class = (*env)->FindClass(env, "java/lang/ClassLoader");
+    jmethodID load_class = loader_class == NULL ? NULL : (*env)->GetMethodID(
+            env, loader_class, "loadClass",
+            "(Ljava/lang/String;)Ljava/lang/Class;");
+    jstring name = (*env)->NewStringUTF(env, "gg.vape.runtime.NativeBridge");
+    jobject payload_class;
+    if (load_class == NULL || name == NULL) {
+        vape_log_pending_exception(env, L"resolve client ClassLoader.loadClass");
+        return 0;
+    }
+    payload_class = (*env)->CallObjectMethod(env, loader, load_class, name);
+    if (payload_class == NULL || (*env)->ExceptionCheck(env)) {
+        vape_log_pending_exception(env,
+                L"payload is not visible through the client ClassLoader");
+        return 0;
+    }
+    (*env)->DeleteLocalRef(env, payload_class);
+    vape_log(L"payload visible through the client ClassLoader");
+    return 1;
+}
+
 static int add_jar_to_loader(
         JNIEnv *env, jobject *loader, const wchar_t *jar_path) {
     jclass url_loader_class;
@@ -767,7 +825,8 @@ static int add_jar_to_loader(
             vape_log_pending_exception(env, L"URLClassLoader.addURL");
             return 0;
         }
-        return 1;
+        vape_log_payload_loader(env, *loader);
+        return loader_resolves_payload(env, *loader);
     }
 
     runtime_loader_class = (*env)->GetObjectClass(env, *loader);

@@ -134,6 +134,17 @@ native, and calls
 `NativeBridge.start()` automatically. No second command or start flag is
 required. Inspect `vape421-native.log` beside the DLL for the exact result.
 
+On Linux the same worker takes the class loader of the `Client thread` or
+`Render thread` and appends the product JAR in this order: Fabric Launcher API,
+`URLClassLoader.addURL`, ModLauncher delegated loader and package routing, the
+JVMTI system-loader search, and finally a child `URLClassLoader`. Lunar Client
+3.8 replaced Fabric with its own `ichor`/`genesis` runtime, whose game class
+loader is still a `java.net.URLClassLoader` subclass, so it is served by the
+`addURL` step. That step now logs the loader's own class name and verifies that
+the loader resolves `gg.vape.runtime.NativeBridge` (`payload visible through the
+client ClassLoader`) before the bridge starts, so a later client update that
+changes its loader fails with a named reason instead of a startup timeout.
+
 The injection payload is compiled with `--release 8`; its project classes use
 class-file major version 52. Runtime dependencies are resolved from the
 repositories declared in Gradle and merged into that payload, not restored as

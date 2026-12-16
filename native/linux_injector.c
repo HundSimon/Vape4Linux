@@ -52,6 +52,37 @@ static int wait_for_stop(pid_t pid, int *signal_number) {
     return 1;
 }
 
+/* Faults mean the injected code itself broke; anything else is the target's. */
+static int is_fault_signal(int signal_number) {
+    return signal_number == SIGSEGV || signal_number == SIGBUS
+            || signal_number == SIGILL || signal_number == SIGFPE
+            || signal_number == SIGABRT;
+}
+
+/*
+ * Resumes tid and waits for the int3 that ends injected code. Signals that
+ * arrive meanwhile (a JVM thread hit by SIGPIPE, a timer, SIGCHLD...) belong
+ * to the target: they are handed back so its own handlers run, and the wait
+ * continues. The stopping signal is returned in *signal_number.
+ */
+static int continue_until_trap(pid_t tid, int *signal_number) {
+    int pending = 0;
+    int forwarded;
+    for (forwarded = 0; forwarded < 256; ++forwarded) {
+        if (ptrace(PTRACE_CONT, tid, NULL, (void *)(uintptr_t)pending) != 0
+                || !wait_for_stop(tid, signal_number)) {
+            return 0;
+        }
+        if (*signal_number == SIGTRAP || is_fault_signal(*signal_number)) {
+            return 1;
+        }
+        /* A stray SIGSTOP would park the thread forever; drop it. */
+        pending = *signal_number == SIGSTOP ? 0 : *signal_number;
+    }
+    fprintf(stderr, "Too many signals while running injected code.\n");
+    return 0;
+}
+
 static int has_tid(const attached_process *process, pid_t tid) {
     size_t index;
     for (index = 0; index < process->tid_count; ++index) {
@@ -223,8 +254,7 @@ static long remote_syscall(attached_process *process, long number,
     registers.r8 = fifth;
     registers.r9 = sixth;
     if (ptrace(PTRACE_SETREGS, process->control_tid, NULL, &registers) != 0
-            || ptrace(PTRACE_CONT, process->control_tid, NULL, NULL) != 0
-            || !wait_for_stop(process->control_tid, &signal_number)
+            || !continue_until_trap(process->control_tid, &signal_number)
             || signal_number != SIGTRAP
             || ptrace(PTRACE_GETREGS, process->control_tid, NULL, &registers) != 0) {
         return -1;
@@ -254,8 +284,7 @@ static long remote_syscall_at(attached_process *process, uintptr_t trampoline,
     registers.r8 = fifth;
     registers.r9 = sixth;
     if (ptrace(PTRACE_SETREGS, process->control_tid, NULL, &registers) != 0
-            || ptrace(PTRACE_CONT, process->control_tid, NULL, NULL) != 0
-            || !wait_for_stop(process->control_tid, &signal_number)
+            || !continue_until_trap(process->control_tid, &signal_number)
             || signal_number != SIGTRAP
             || ptrace(PTRACE_GETREGS, process->control_tid, NULL,
                 &registers) != 0
@@ -279,8 +308,7 @@ static int remote_call(attached_process *process, uintptr_t trampoline,
     registers.rdi = first;
     registers.rsi = second;
     if (ptrace(PTRACE_SETREGS, process->control_tid, NULL, &registers) != 0
-            || ptrace(PTRACE_CONT, process->control_tid, NULL, NULL) != 0
-            || !wait_for_stop(process->control_tid, &signal_number)
+            || !continue_until_trap(process->control_tid, &signal_number)
             || ptrace(PTRACE_GETREGS, process->control_tid, NULL, &registers) != 0) {
         return 0;
     }

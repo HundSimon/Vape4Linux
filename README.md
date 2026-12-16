@@ -37,12 +37,52 @@ java --add-modules jdk.attach \
 ```
 
 The target can reject this operation when it was started with
-`-XX:+DisableAttachMechanism` or `-XX:-EnableDynamicAgentLoading`. For Lunar
-Client, set `settings.enableAttach` to `true` in
-`~/.lunarclient/settings/launcher.json`, then fully restart the Minecraft game.
+`-XX:+DisableAttachMechanism` or `-XX:-EnableDynamicAgentLoading`.
 JDK 21
 also emits the standard dynamic-agent warning unless the target explicitly
 allows it.
+
+### Lunar Client 3.8 disabled Attach by default
+
+Lunar Client 3.7 and 3.8 launch the game JVM with
+`-XX:+DisableAttachMechanism`, and additionally export
+`_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` and `JDK_JAVA_OPTIONS` with the same
+value, whenever their own `settings.enableAttach` store entry is false. The 3.8
+launcher rewrites `launcher.json` during its settings migration (`migrations:
+3.8.4-ow`) and a migrated profile no longer contains that entry, so the flag is
+applied again and every Attach-based injection fails with
+`AttachNotSupportedException: The VM does not support the attach mechanism`.
+
+Restore the flag once and relaunch the game:
+
+```sh
+./tools/lunar-attach.sh            # or: openvape --lunar-attach
+./tools/lunar-attach.sh --check    # report without changing anything
+./tools/lunar-attach.sh --off      # undo
+```
+
+The GUI offers the same repair on the client card whenever a selected Lunar
+process reports a disabled Attach API. The helper edits only that one JSON
+member, keeps `~/.lunarclient/settings/launcher.json.openvape-backup`, and asks
+you to quit the launcher first so it cannot rewrite the file.
+
+Lunar Client 3.8 also spawns the game detached by default
+(`detach-game-process: true`) and with its own `ichor`/`genesis` class loader
+instead of Fabric. The native bootstrap appends the payload to that loader's
+URL search and verifies that the loader resolves `gg.vape.runtime.NativeBridge`
+before starting the bridge; the bootstrap log names the loader it used, e.g.
+`appended product JAR to com.moonsworth.lunar.genesis...  URL search`.
+
+On Lunar profiles that run the game in its named namespace (for example
+1.21.0), the Genesis class loader's resource stream for
+`net/minecraft/client/DeltaTracker.class` still carries the lunar obfuscated
+internal name (`fgf`). Javassist then fails with
+`cannot find net.minecraft.client.DeltaTracker: fgf found in ...` while a
+mapping task is compiling its inserted callback. `BytecodeClassPool` now
+detects that class-file name mismatch and retries through
+`MappingClassBytecodeResolver`, which reads the class file the JVM actually
+defined (via JVMTI `RetransformClasses`) and whose internal name matches the
+runtime class name.
 
 For an already-running x86_64 target that has disabled Attach, the bundle also
 contains a native `ptrace`/`dlopen` injector:
