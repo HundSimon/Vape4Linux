@@ -469,6 +469,17 @@ public class ItemStackScoreUtil {
         return d + d2;
     }
 
+    /**
+     * Axe check that survives 26.3, where AxeItem was folded into plain items
+     * with a tool component: falls back to the item id when the class is gone.
+     */
+    public static boolean isAxe(Item item) {
+        if (MappedClasses.YP != null) {
+            return item.isInstance(MappedClasses.YP);
+        }
+        return item.isNotNull() && ItemStackScoreUtil.g(item);
+    }
+
     public static boolean g(Item item) {
         if (ForgeVersion.MC_1_21_4.d()) {
             String string = item.A();

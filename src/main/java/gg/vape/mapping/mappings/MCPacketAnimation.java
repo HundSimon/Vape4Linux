@@ -23,7 +23,7 @@ extends Mapping {
     private MCPacketAnimation(GuiComponent[] controlFlowState) {
         super(MappedClasses.VF);
         if (controlFlowState != null) {
-            if (ForgeVersion.MC_1_12_2.d()) {
+            if (ForgeVersion.MC_1_12_2.d() && !ForgeVersion.MC_26_3.d()) {
                 this.handConstructor = this.Y("<init>", false, Void.TYPE, new Class[]{MappedClasses.Yf});
             } else {
                 this.noArgConstructor = this.Y("<init>", false, Void.TYPE, new Class[]{});

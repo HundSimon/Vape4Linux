@@ -22,6 +22,10 @@ extends Mapping {
 
     private MGlStateManager_BlendState(int initializationState) {
         super(MappedClasses.Yk);
+        if (ForgeVersion.MC_26_3.d()) {
+            // No enabled flag on 26.3's BlendState; see Minecraft263Blend.
+            return;
+        }
         if (initializationState != 0) {
             if (Vape.INSTANCE.isVanillaMinecraftPresent()) {
                 this.blendEnabledStateField = this.J("blend", true, MappedClasses.U);

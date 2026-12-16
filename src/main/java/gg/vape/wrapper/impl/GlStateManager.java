@@ -1,5 +1,6 @@
 package gg.vape.wrapper.impl;
 
+import gg.vape.mapping.mappings.Minecraft263Blend;
 import gg.vape.mapping.mappings.MGlStateManager;
 import gg.vape.runtime.NativeBridge;
 import gg.vape.utils.render.BufferedGuiRenderPrimitives;
@@ -115,7 +116,11 @@ extends Wrapper {
             OpenGlBackendHolder.backend.disableCapability(3042);
             return;
         }
-        GlStateManager.W().getBlendEnabledState().O(false);
+        if (ForgeVersion.MC_26_3.d()) {
+            Minecraft263Blend.setBlend(false);
+        } else {
+            GlStateManager.W().getBlendEnabledState().O(false);
+        }
         BufferedGuiRenderPrimitives.capabilityState.enableCapability(3042);
     }
 
@@ -244,7 +249,11 @@ extends Wrapper {
             OpenGlBackendHolder.backend.enableCapability(3042);
             return;
         }
-        GlStateManager.W().getBlendEnabledState().O(true);
+        if (ForgeVersion.MC_26_3.d()) {
+            Minecraft263Blend.setBlend(true);
+        } else {
+            GlStateManager.W().getBlendEnabledState().O(true);
+        }
         BufferedGuiRenderPrimitives.capabilityState.enableCapability(3042);
     }
 

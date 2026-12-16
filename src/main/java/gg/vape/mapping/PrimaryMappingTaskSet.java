@@ -50,6 +50,11 @@ extends MappingTaskSet {
         if (ForgeVersion.MC_26_2.d()) {
             this.D.add(new GuiScreenOpenTransformer());
         }
+        if (ForgeVersion.MC_26_3.d()) {
+            // 26.3 has no GLFW; input reaches the client through these hooks.
+            this.D.add(Minecraft263InputMappingTask.keyboard());
+            this.D.add(Minecraft263InputMappingTask.mouse());
+        }
         this.D.add(new MinecraftTickEventMappingTask());
         this.D.add(new EntityRendererEventMappingTask());
         if (ForgeVersion.MC_1_21_4.d()) {

@@ -206,6 +206,8 @@ tasks.register('verifyInjectionPayload') {
                     'gg/vape/reflect/Vanilla1710Mappings.class',
                     'gg/vape/reflect/Vanilla189Mappings.class',
                     'gg/vape/reflect/Vanilla262Mappings.class',
+                    'gg/vape/reflect/Vanilla263Mappings.class',
+                    'gg/vape/reflect/Fabric263Mappings.class',
                     'gg/vape/reflect/VanillaSrgMappings.class',
                     'gg/vape/mapping/runtime/ClassNameRemapTableV50.class',
                     'gg/vape/mapping/runtime/MemberNameRemapTableV50.class',

@@ -46,7 +46,12 @@ extends Mapping {
                     MappedClasses.DQ, MappedClasses.lp, MappedClasses.lt, MappedClasses.uy, List.class);
         }
         if (ForgeVersion.MC_1_20_6.d()) {
-            if (ForgeVersion.MC_26_2.d()) {
+            if (ForgeVersion.MC_26_3.d()) {
+                // 26.3 dropped the DeltaTracker and view matrix; the matrix now lives on CameraRenderState.
+                this.renderLevelMethod = this.Y("renderLevel", true, Void.TYPE,
+                        MappedClasses.Ds, Boolean.TYPE, MappedClasses.zf,
+                        MappedClasses.qk, MappedClasses.FC, Boolean.TYPE, Boolean.TYPE);
+            } else if (ForgeVersion.MC_26_2.d()) {
                 this.renderLevelMethod = this.Y("renderLevel", true, Void.TYPE,
                         MappedClasses.Ds, MappedClasses.uy, Boolean.TYPE, MappedClasses.zf,
                         MappedClasses.ZA, MappedClasses.qk, MappedClasses.FC, Boolean.TYPE);

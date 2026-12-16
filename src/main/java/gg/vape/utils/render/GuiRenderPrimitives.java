@@ -237,7 +237,8 @@ public class GuiRenderPrimitives {
 
     public static boolean V() {
         if (!S) {
-            D = MappedClasses.zb != null && MappedClasses.Y2 == null;
+            // LWJGL 3 naming. 26.3 ships LWJGL 3 with SDL instead of GLFW, so GLFW alone is not the test.
+            D = (MappedClasses.zb != null || ForgeVersion.MC_26_3.d()) && MappedClasses.Y2 == null;
             S = true;
         }
         return D;

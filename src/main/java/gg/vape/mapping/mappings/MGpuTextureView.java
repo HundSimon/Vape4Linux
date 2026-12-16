@@ -4,6 +4,7 @@ import gg.vape.mapping.MappedClasses;
 import gg.vape.mapping.Mapping;
 import gg.vape.mapping.MappingField;
 import gg.vape.mapping.MappingMethod;
+import gg.vape.wrapper.impl.ForgeVersion;
 
 public class MGpuTextureView
 extends Mapping {
@@ -14,6 +15,10 @@ extends Mapping {
     private static String[] constructorState;
     private MappingField textureField;
     private MappingMethod getWidthMethod;
+    // 26.3 turned GpuTextureView into an abstract view: the state is read through accessors.
+    private MappingMethod textureMethod;
+    private MappingMethod baseMipLevelMethod;
+    private MappingMethod mipLevelsMethod;
 
     public int getWidth(Object textureView, int mipLevel) {
         if (this.getWidthMethod == null || this.getWidthMethod.hasResolutionFailed()) {
@@ -40,19 +45,25 @@ extends Mapping {
     private MGpuTextureView(String[] constructorState) {
         super(MappedClasses.GPU_TEXTURE_VIEW);
         String[] unusedConstructorState = constructorState;
-        Class textureType = MappedClasses.GPU_TEXTURE;
-        boolean remapTextureField = true;
-        String textureFieldName = "texture";
-        MGpuTextureView mappings = this;
-        this.textureField = mappings.J(textureFieldName, remapTextureField, textureType);
-        Class<Integer> baseMipLevelType = Integer.TYPE;
-        boolean remapBaseMipLevelField = true;
-        String baseMipLevelFieldName = "baseMipLevel";
-        this.baseMipLevelField = this.J(baseMipLevelFieldName, remapBaseMipLevelField, baseMipLevelType);
-        Class<Integer> mipLevelsType = Integer.TYPE;
-        boolean remapMipLevelsField = true;
-        String mipLevelsFieldName = "mipLevels";
-        this.mipLevelsField = this.J(mipLevelsFieldName, remapMipLevelsField, mipLevelsType);
+        if (ForgeVersion.MC_26_3.d()) {
+            this.textureMethod = this.Y("texture", true, MappedClasses.GPU_TEXTURE, new Class[0]);
+            this.baseMipLevelMethod = this.Y("baseMipLevel", true, Integer.TYPE, new Class[0]);
+            this.mipLevelsMethod = this.Y("mipLevels", true, Integer.TYPE, new Class[0]);
+        } else {
+            Class textureType = MappedClasses.GPU_TEXTURE;
+            boolean remapTextureField = true;
+            String textureFieldName = "texture";
+            MGpuTextureView mappings = this;
+            this.textureField = mappings.J(textureFieldName, remapTextureField, textureType);
+            Class<Integer> baseMipLevelType = Integer.TYPE;
+            boolean remapBaseMipLevelField = true;
+            String baseMipLevelFieldName = "baseMipLevel";
+            this.baseMipLevelField = this.J(baseMipLevelFieldName, remapBaseMipLevelField, baseMipLevelType);
+            Class<Integer> mipLevelsType = Integer.TYPE;
+            boolean remapMipLevelsField = true;
+            String mipLevelsFieldName = "mipLevels";
+            this.mipLevelsField = this.J(mipLevelsFieldName, remapMipLevelsField, mipLevelsType);
+        }
         Class[] widthParameterTypes = new Class[]{Integer.TYPE};
         Class<Integer> widthReturnType = Integer.TYPE;
         boolean remapWidthMethod = true;
@@ -71,6 +82,9 @@ extends Mapping {
     }
 
     public int getMipLevels(Object textureView) {
+        if (this.mipLevelsMethod != null) {
+            return this.mipLevelsMethod.hasResolutionFailed() ? 1 : this.mipLevelsMethod.invokeInt(textureView, new Object[0]);
+        }
         if (this.mipLevelsField == null) {
             return 1;
         }
@@ -78,6 +92,9 @@ extends Mapping {
     }
 
     public int getBaseMipLevel(Object textureView) {
+        if (this.baseMipLevelMethod != null) {
+            return this.baseMipLevelMethod.hasResolutionFailed() ? 0 : this.baseMipLevelMethod.invokeInt(textureView, new Object[0]);
+        }
         if (this.baseMipLevelField == null) {
             return 0;
         }
@@ -93,6 +110,9 @@ extends Mapping {
     }
 
     public Object getTexture(Object textureView) {
+        if (this.textureMethod != null) {
+            return this.textureMethod.hasResolutionFailed() ? null : this.textureMethod.invokeObject(textureView, new Object[0]);
+        }
         if (this.textureField == null) {
             return null;
         }

@@ -325,7 +325,8 @@ extends Mapping {
             String string34 = "f_84076_";
             MGlStateManager mGlStateManager34 = this;
             this.s = this.registerStaticField(string34, bl34, clazz34);
-            Class clazz35 = ForgeVersion.MC_26_2.d()
+            // 26.2 indexed BLEND per draw buffer; 26.3 went back to one BlendState.
+            Class clazz35 = ForgeVersion.MC_26_2.d() && !ForgeVersion.MC_26_3.d()
                     ? DescUtils.getArrayType(MappedClasses.Yk) : MappedClasses.Yk;
             boolean bl35 = false;
             String string35 = "f_84066_";
@@ -767,7 +768,7 @@ extends Mapping {
     }
 
     private Object K() {
-        return selectPrimaryBlendState(this.X.getObject(null), ForgeVersion.MC_26_2.d());
+        return selectPrimaryBlendState(this.X.getObject(null), ForgeVersion.MC_26_2.d() && !ForgeVersion.MC_26_3.d());
     }
 
     static Object selectPrimaryBlendState(Object blendState, boolean indexedBlendStates) {

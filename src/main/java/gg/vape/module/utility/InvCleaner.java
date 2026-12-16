@@ -102,10 +102,14 @@ implements InventoryActionModule {
     }
 
     private ItemStack findBestByComparator(List<Slot> list, Class<?> clazz, Comparator<ItemStack> comparator) {
+        return this.findBestByComparator(list, item -> item.isInstance(clazz), comparator);
+    }
+
+    private ItemStack findBestByComparator(List<Slot> list, java.util.function.Predicate<gg.vape.wrapper.impl.Item> filter, Comparator<ItemStack> comparator) {
         ArrayList<ItemStack> matchingItems = new ArrayList<ItemStack>();
         for (Slot slot : list) {
             ItemStack itemStack;
-            if (!slot.hasStack() || (itemStack = slot.getStack()).isNull() || !itemStack.getItem().isInstance(clazz)) continue;
+            if (!slot.hasStack() || (itemStack = slot.getStack()).isNull() || !filter.test(itemStack.getItem())) continue;
             matchingItems.add(itemStack);
         }
         Collections.reverse(matchingItems);
@@ -121,7 +125,7 @@ implements InventoryActionModule {
             return true;
         }
         int notBest = 1;
-        notBest = this.bestItems.getEffectiveValue() != false ? (item.isInstance(MappedClasses.Vl) && !this.bestItemC.equals(itemStack) || item.isInstance(MappedClasses.DU) && !this.bestItemB.equals(itemStack) || ItemStackScoreUtil.h(item) && !this.bestItemA.equals(itemStack) || item.isInstance(MappedClasses.YP) && !this.bestItemD.equals(itemStack) ? 1 : 0) : 0;
+        notBest = this.bestItems.getEffectiveValue() != false ? (item.isInstance(MappedClasses.Vl) && !this.bestItemC.equals(itemStack) || item.isInstance(MappedClasses.DU) && !this.bestItemB.equals(itemStack) || ItemStackScoreUtil.h(item) && !this.bestItemA.equals(itemStack) || ItemStackScoreUtil.isAxe(item) && !this.bestItemD.equals(itemStack) ? 1 : 0) : 0;
         return this.blacklisted.isValid(itemStack, true) || notBest != 0 || this.removeFood.getEffectiveValue() != false && item.isInstance(MappedClasses.ITEM_FOOD) && !item.isInstance(MappedClasses.q3) || this.removeNegativePotions.getEffectiveValue() != false && item.isInstance(MappedClasses.Di) && this.isNegativeSplashPotion(itemStack);
     }
 
@@ -196,7 +200,7 @@ implements InventoryActionModule {
         this.bestItemA = this.findBestByComparator(inventorySlots, MappedClasses.V5, Comparator.comparingDouble(ClientSettings::getWeaponDamageScore));
         this.bestItemB = this.findBestByComparator(inventorySlots, MappedClasses.DU, Comparator.comparingDouble(ClientSettings::getToolDamageScore));
         this.bestItemC = this.findBestByComparator(inventorySlots, MappedClasses.Vl, Comparator.comparingDouble(ClientSettings::getHiddenItemScore));
-        this.bestItemD = this.findBestByComparator(inventorySlots, MappedClasses.YP, Comparator.comparingDouble(ClientSettings::getWeaponDamageScore));
+        this.bestItemD = this.findBestByComparator(inventorySlots, ItemStackScoreUtil::isAxe, Comparator.comparingDouble(ClientSettings::getWeaponDamageScore));
         slotLoop: for (Slot slot : localPlayer.F$src$Lgg_vape_wrapper_impl_Container_$152y6lm().getInventorySlots()) {
             try {
                 if (!slot.hasStack() || slot.getStack().isNull()) continue;

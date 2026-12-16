@@ -6,7 +6,8 @@ Minecraft 1.7.10 Forge/Vanilla, 1.8.9 Forge/Vanilla, 1.12.2
 Forge/Vanilla, 1.21.11 Forge/Vanilla/Fabric, and 26.2 Forge/Vanilla/Fabric test
 instances, including Forge-enabled Lunar Client
 injection. Minecraft 1.21.11 and 26.2 Fabric target Fabric Loader 0.19.3; other Fabric
-versions are outside the current support scope.
+versions are outside the current support scope. Minecraft 26.3 Vanilla is also
+supported (OpenGL backend only); its Fabric path is wired up but untested.
 Minecraft 1.16.5 support is incomplete and may have mapping, rendering, and
 module compatibility problems.
 

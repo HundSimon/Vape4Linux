@@ -10,7 +10,8 @@ extends JavassistMappingTask {
     private static final String c;
 
     void V() {
-        this.c(Vape.INSTANCE.getMappings().RY.J, EventRenderWorldPassExecutorDrain.class, c);
+        this.c(Vape.INSTANCE.getMappings().RY.J, EventRenderWorldPassExecutorDrain.class,
+                gg.vape.wrapper.impl.ForgeVersion.MC_26_3.d() ? Minecraft263Frame.DELTA_TRACKER_EXPRESSION : c);
     }
 
     public RenderWorldPassExecutorDrainMappingTask() {

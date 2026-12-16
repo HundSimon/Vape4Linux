@@ -918,7 +918,7 @@ public class Mapper {
         this.textureObject = new MTextureObject();
         this.hb = new MItemBlockBridge();
         this.B = new MSPacketMapChunkBulk();
-        if (GuiRenderPrimitives.V()) {
+        if (GuiRenderPrimitives.V() && MappedClasses.zb != null) {
             this.Rf = new MUtil();
         }
         if (MappedClasses.ZC != null) {

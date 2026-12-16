@@ -39,12 +39,15 @@ extends Mapping {
         String string3 = "scale";
         MMatrixStack mMatrixStack3 = this;
         this.Z = this.Y(string3, bl3, clazz3, classArray3);
-        Class[] classArray4 = new Class[]{MappedClasses.qI};
-        Class<Void> clazz4 = Void.TYPE;
-        boolean bl4 = true;
-        String string4 = "rotate";
-        MMatrixStack mMatrixStack4 = this;
-        this.Q = this.Y(string4, bl4, clazz4, classArray4);
+        if (!ForgeVersion.MC_26_3.d()) {
+            // 26.3 dropped PoseStack#mulPose(Quaternionfc); k() rotates through a matrix instead.
+            Class[] classArray4 = new Class[]{MappedClasses.qI};
+            Class<Void> clazz4 = Void.TYPE;
+            boolean bl4 = true;
+            String string4 = "rotate";
+            MMatrixStack mMatrixStack4 = this;
+            this.Q = this.Y(string4, bl4, clazz4, classArray4);
+        }
         Class[] classArray5 = new Class[]{Double.TYPE, Double.TYPE, Double.TYPE};
         Class<Void> clazz5 = Void.TYPE;
         boolean bl5 = true;
@@ -152,6 +155,10 @@ extends Mapping {
     }
 
     private void k(Object object, Object object2) {
+        if (this.Q == null) {
+            this.j.invokeVoid(object, MMatrixStack.rotationMatrix(object2));
+            return;
+        }
         this.Q.invokeVoid(object, object2);
     }
 
@@ -178,5 +185,16 @@ extends Mapping {
     private void h(Object object) {
         this.W.invokeVoidNoArgs(object);
     }
-}
 
+    private static Object rotationMatrix(Object quaternion) {
+        try {
+            Class<?> matrixType = MappedClasses.qr;
+            Object matrix = matrixType.getConstructor().newInstance();
+            return matrixType.getMethod("rotation", Class.forName("org.joml.Quaternionfc", false, matrixType.getClassLoader()))
+                    .invoke(matrix, quaternion);
+        }
+        catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Cannot build a rotation matrix", exception);
+        }
+    }
+}

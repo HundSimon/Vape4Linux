@@ -4,6 +4,7 @@ import gg.vape.mapping.MappedClasses;
 import gg.vape.mapping.Mapping;
 import gg.vape.mapping.MappingMethod;
 import gg.vape.ui.click.component.GuiComponent;
+import gg.vape.wrapper.impl.ForgeVersion;
 
 public class MPacketIdFactory
 extends Mapping {
@@ -25,12 +26,18 @@ extends Mapping {
     }
 
     public Object createConfirmTeleportPacket(int teleportId) {
+        if (this.confirmTeleportPacketConstructor == null) {
+            return null;
+        }
         return this.confirmTeleportPacketConstructor.newInstance(teleportId);
     }
 
     public MPacketIdFactory() {
         super(MappedClasses.Yq);
-        this.confirmTeleportPacketConstructor = this.registerConstructor(new Class[]{Integer.TYPE});
+        // 26.3 made the packet a record that also carries the confirmed position.
+        this.confirmTeleportPacketConstructor = ForgeVersion.MC_26_3.d()
+                ? null
+                : this.registerConstructor(new Class[]{Integer.TYPE});
     }
 }
 

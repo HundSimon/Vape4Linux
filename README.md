@@ -155,8 +155,8 @@ to the launcher. If a healthy compatible service was already running,
 OpenVape reuses it and leaves it running. The GUI's **Force attach** setting is
 also honored by wrapper sessions.
 
-Minecraft 26.2 is injected after the first world finishes loading, rather than
-at the first appearance of its Java process. This avoids initializing Vape
+Minecraft 26.2 and 26.3 are injected after the first world finishes loading,
+rather than at the first appearance of the Java process. This avoids initializing Vape
 while Minecraft's item components and registries are still unbound.
 
 Do not duplicate this with pre-launch or post-exit commands. Start the GUI once

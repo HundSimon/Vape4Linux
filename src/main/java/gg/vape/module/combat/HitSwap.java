@@ -109,7 +109,7 @@ extends Mod {
             for (int slot = 0; slot < 9; ++slot) {
                 ItemStack stack = inventory.c(slot);
                 if (slot != selectedSlot && stack.isNotNull() && stack.getItem().isNotNull()
-                        && stack.getItem().isInstance(MappedClasses.YP)) {
+                        && ItemStackScoreUtil.isAxe(stack.getItem())) {
                     return true;
                 }
             }
@@ -153,7 +153,7 @@ extends Mod {
         for (int slot = 0; slot < 9; ++slot) {
             ItemStack stack = inventory.c(slot);
             if (slot != selectedSlot && stack.isNotNull() && stack.getItem().isNotNull()
-                    && stack.getItem().isInstance(MappedClasses.YP)) {
+                    && ItemStackScoreUtil.isAxe(stack.getItem())) {
                 return slot;
             }
         }
@@ -259,7 +259,7 @@ extends Mod {
         if (this.stunSlam.getEffectiveValue().booleanValue() && this.maces.getEffectiveValue().booleanValue()
                 && heldItem.isNotNull() && heldItem.getItem().isNotNull()
                 && targetPlayer != null && this.isTargetSmashReady(targetPlayer) && maceSlot >= 0) {
-            if (heldItem.getItem().isInstance(MappedClasses.YP)) {
+            if (ItemStackScoreUtil.isAxe(heldItem.getItem())) {
                 this.originalSlot = player.V$src$Lgg_vape_wrapper_impl_InventoryPlayer_$erqak6().v();
                 this.breachSwapPending = true;
                 this.swapActive = true;
@@ -340,7 +340,7 @@ extends Mod {
             Item item = stack.getItem();
             EntityOtherPlayerMP targetPlayer = this.getTargetPlayer();
             EnumHand activeHand = targetPlayer != null ? RotationUtil.q(targetPlayer) : null;
-            if (this.axes.getEffectiveValue().booleanValue() && item.isInstance(MappedClasses.YP) && activeHand != null) {
+            if (this.axes.getEffectiveValue().booleanValue() && ItemStackScoreUtil.isAxe(item) && activeHand != null) {
                 ItemStack activeItem = targetPlayer.i(activeHand);
                 float useDuration = targetPlayer.d(activeHand);
                 int maximumUseDuration = activeItem.getItem().I(activeItem, targetPlayer);

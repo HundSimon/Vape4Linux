@@ -4,6 +4,7 @@ import gg.vape.Vape;
 import gg.vape.reflect.Badlion189Mappings;
 import gg.vape.reflect.Fabric12111Mappings;
 import gg.vape.reflect.Fabric262Mappings;
+import gg.vape.reflect.Fabric263Mappings;
 import gg.vape.reflect.Type;
 import gg.vape.reflect.Vanilla1122Mappings;
 import gg.vape.reflect.Vanilla1206Mappings;
@@ -11,6 +12,7 @@ import gg.vape.reflect.Vanilla12111Mappings;
 import gg.vape.reflect.Vanilla1710Mappings;
 import gg.vape.reflect.Vanilla189Mappings;
 import gg.vape.reflect.Vanilla262Mappings;
+import gg.vape.reflect.Vanilla263Mappings;
 import gg.vape.input.PlatformInputBridge;
 import gg.vape.input.GlfwWaylandInputHook;
 import gg.vape.ui.click.GuiScreenNativeCallbackBridge;
@@ -43,6 +45,7 @@ public class NativeBridge {
     private static volatile boolean badlion189Runtime;
     private static volatile boolean fabric12111Runtime;
     private static volatile boolean fabric262Runtime;
+    private static volatile boolean fabric263Runtime;
     static boolean alphaTestWasEnabled;
     private static Method glGetFloatMethod;
     private static Method glGetIntegerVectorMethod;
@@ -666,15 +669,19 @@ public class NativeBridge {
         boolean fabric12111 = Fabric12111Mappings.isRuntimePresent(preferredLoaders);
         boolean vanilla262 = Vanilla262Mappings.isRuntimePresent(preferredLoaders);
         boolean fabric262 = Fabric262Mappings.isRuntimePresent(preferredLoaders);
+        boolean vanilla263 = Vanilla263Mappings.isRuntimePresent(preferredLoaders);
+        boolean fabric263 = Fabric263Mappings.isRuntimePresent(preferredLoaders);
         int matchingVersions = (vanilla1710 ? 1 : 0)
                 + (vanilla189 ? 1 : 0) + (vanilla1122 ? 1 : 0)
                 + (vanilla1206 ? 1 : 0)
                 + (vanilla12111 || fabric12111 ? 1 : 0)
-                + (vanilla262 || fabric262 ? 1 : 0);
+                + (vanilla262 || fabric262 ? 1 : 0)
+                + (vanilla263 || fabric263 ? 1 : 0);
         if (matchingVersions == 1) {
             badlion189Runtime = badlion189;
             fabric12111Runtime = fabric12111;
             fabric262Runtime = fabric262;
+            fabric263Runtime = fabric263;
             if (vanilla1710) {
                 detectedVersion = 13;
             } else if (vanilla189) {
@@ -685,8 +692,10 @@ public class NativeBridge {
                 detectedVersion = 50;
             } else if (vanilla12111 || fabric12111) {
                 detectedVersion = 61;
-            } else {
+            } else if (vanilla262 || fabric262) {
                 detectedVersion = 110;
+            } else {
+                detectedVersion = 120;
             }
         }
         if (detectedVersion != 0) {
@@ -743,7 +752,7 @@ public class NativeBridge {
         switch (version) {
             case 13: case 15: case 23: case 28: case 35: case 36: case 37:
             case 50: case 51: case 54: case 55: case 56: case 60: case 61:
-            case 100: case 110:
+            case 100: case 110: case 120:
                 return true;
             default:
                 return false;
@@ -814,6 +823,14 @@ public class NativeBridge {
                         internalName, contextLoader, bridgeLoader);
             }
             return Vanilla262Mappings.resolveClass(
+                    internalName, contextLoader, bridgeLoader);
+        }
+        if (mappingVersion == 120) {
+            if (fabric263Runtime) {
+                return Fabric263Mappings.resolveClass(
+                        internalName, contextLoader, bridgeLoader);
+            }
+            return Vanilla263Mappings.resolveClass(
                     internalName, contextLoader, bridgeLoader);
         }
         return gc(internalName);

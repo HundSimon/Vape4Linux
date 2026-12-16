@@ -44,6 +44,16 @@ public final class Vanilla262Mappings {
     }
 
     public static boolean isRuntimePresent(ClassLoader... preferredLoaders) {
+        return isRuntimePresent("26.2", 4903, 776, preferredLoaders);
+    }
+
+    /**
+     * Shared by the 26.x profiles: the client structure checks are the same,
+     * only the version.json identity differs between releases.
+     */
+    static boolean isRuntimePresent(String versionId, int worldVersion,
+                                    int protocolVersion,
+                                    ClassLoader... preferredLoaders) {
         for (ClassLoader loader : candidateLoaders(preferredLoaders)) {
             Class<?> minecraftClass = resolveRuntimeClass(
                     MINECRAFT_CLASS, loader);
@@ -68,7 +78,8 @@ public final class Vanilla262Mappings {
                 continue;
             }
             if (matchesMinecraftStructure(minecraftClass)
-                    && matchesVersionMetadata(minecraftClass)) {
+                    && matchesVersionMetadata(minecraftClass, versionId,
+                            worldVersion, protocolVersion)) {
                 return true;
             }
         }
@@ -95,7 +106,10 @@ public final class Vanilla262Mappings {
         }
     }
 
-    private static boolean matchesVersionMetadata(Class<?> minecraftClass) {
+    private static boolean matchesVersionMetadata(Class<?> minecraftClass,
+                                                  String versionId,
+                                                  int worldVersion,
+                                                  int protocolVersion) {
         try (InputStream stream = minecraftClass.getResourceAsStream(
                 "/version.json")) {
             if (stream == null) {
@@ -107,10 +121,10 @@ public final class Vanilla262Mappings {
                 return false;
             }
             JsonObject version = element.getAsJsonObject();
-            return "26.2".equals(getString(version, "id"))
-                    && "26.2".equals(getString(version, "name"))
-                    && getInteger(version, "world_version") == 4903
-                    && getInteger(version, "protocol_version") == 776
+            return versionId.equals(getString(version, "id"))
+                    && versionId.equals(getString(version, "name"))
+                    && getInteger(version, "world_version") == worldVersion
+                    && getInteger(version, "protocol_version") == protocolVersion
                     && getInteger(version, "java_version") == 25;
         }
         catch (Exception ignored) {
@@ -133,7 +147,7 @@ public final class Vanilla262Mappings {
                 ? value.getAsInt() : Integer.MIN_VALUE;
     }
 
-    private static Class<?> resolveRuntimeClass(
+    static Class<?> resolveRuntimeClass(
             String internalName, ClassLoader loader) {
         try {
             return Class.forName(internalName.replace('/', '.'), false, loader);
@@ -149,7 +163,7 @@ public final class Vanilla262Mappings {
         }
     }
 
-    private static Set<ClassLoader> candidateLoaders(
+    static Set<ClassLoader> candidateLoaders(
             ClassLoader... preferredLoaders) {
         Set<ClassLoader> loaders = new LinkedHashSet<ClassLoader>();
         if (preferredLoaders != null) {
@@ -179,7 +193,7 @@ public final class Vanilla262Mappings {
         return loaders;
     }
 
-    private static String normalizeInternalName(String className) {
+    static String normalizeInternalName(String className) {
         if (className == null) {
             return null;
         }

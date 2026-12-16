@@ -1233,6 +1233,9 @@ extends Mapping {
     }
 
     public int U(Object object) {
+        if (ForgeVersion.MC_26_3.d()) {
+            return Minecraft263Swing.getSwingTicks(object);
+        }
         return this.w.getInt(object);
     }
 
@@ -1265,6 +1268,10 @@ extends Mapping {
     }
 
     public void G(Object object, boolean bl) {
+        if (ForgeVersion.MC_26_3.d()) {
+            Minecraft263Swing.setSwinging(object, bl);
+            return;
+        }
         this.i.setBoolean(object, bl);
     }
 
@@ -1285,6 +1292,9 @@ extends Mapping {
     }
 
     private boolean w$src$Z$1sq6c4w(Object object) {
+        if (ForgeVersion.MC_26_3.d()) {
+            return Minecraft263Swing.isSwinging(object);
+        }
         return this.i.getBoolean(object);
     }
 
@@ -1409,6 +1419,10 @@ extends Mapping {
     }
 
     public void d(Object object, int n) {
+        if (ForgeVersion.MC_26_3.d()) {
+            Minecraft263Swing.setSwingTicks(object, n);
+            return;
+        }
         this.w.setInt(object, n);
     }
 

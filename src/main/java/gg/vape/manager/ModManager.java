@@ -479,7 +479,8 @@ implements EventListener {
     }
 
     private static void addBacktrackVersionConstraints(ModRegistrationBuilder modRegistrationBuilder) {
-        modRegistrationBuilder.addVersionConstraint(ForgeVersion.MC_1_8_9.H()).addVersionConstraint(ForgeVersion.MC_1_21_4.n());
+        // 26.3 encodes entity movement as VecDelta paths, which BackTrack cannot read yet.
+        modRegistrationBuilder.addVersionConstraint(ForgeVersion.MC_1_8_9.H()).addVersionConstraints(ForgeVersion.MC_1_21_4.n(), ForgeVersion.MC_26_3.b());
     }
 
     public void applyHudModuleStates(JsonObject enabledStates) {

@@ -69,6 +69,10 @@ public class MappingMemberSnapshot {
         this.J = bl;
     }
 
+    public String describe() {
+        return this.a() + "#" + this.Z + " -> " + this.b + " " + this.p();
+    }
+
     public String A() {
         StringBuilder stringBuilder = new StringBuilder("(");
         for (Class clazz : this.t) {

@@ -29,6 +29,10 @@ extends Mapping {
         } else {
             this.getEntityMethod = this.Y("func_149065_a", Wrapper.isNativeAvailable, MappedClasses.zc, new Class[]{MappedClasses.YU});
         }
+        if (ForgeVersion.MC_26_3.d()) {
+            // 26.3 sends a VecDelta path; BackTrack, the only reader, is off on 26.3.
+            return;
+        }
         if (ForgeVersion.MC_1_12_2.d()) {
             if (ForgeVersion.MC_1_16_5.d()) {
                 this.deltaXField = this.J("posX", true, Short.TYPE);

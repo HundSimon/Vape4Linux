@@ -290,6 +290,21 @@ fn is_world_ready_log(text: &str) -> bool {
     })
 }
 
+/// Minecraft 26.2 and later only accept injection once a world has loaded.
+/// Prism/Fjord expose the instance name, which conventionally carries the
+/// game version (e.g. "26.3 Fabric").
+fn needs_world_gate(instance: &str) -> bool {
+    instance
+        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .filter_map(|token| {
+            let mut parts = token.split('.');
+            let major: u32 = parts.next()?.parse().ok()?;
+            let minor: u32 = parts.next()?.parse().ok()?;
+            Some((major, minor))
+        })
+        .any(|(major, minor)| major > 26 || (major == 26 && minor >= 2))
+}
+
 struct WorldReadinessGate {
     path: PathBuf,
     identity: Option<(u64, u64)>,
@@ -303,7 +318,7 @@ impl WorldReadinessGate {
             .ok()
             .or_else(|| std::env::var("INST_NAME").ok())
             .unwrap_or_default();
-        if !instance.to_ascii_lowercase().contains("26.2") {
+        if !needs_world_gate(&instance) {
             return None;
         }
         let game_dir = std::env::var_os("INST_MC_DIR")?;
@@ -367,7 +382,7 @@ fn wait_for_world_ready(
     gate: Option<&mut WorldReadinessGate>,
 ) -> Option<ExitStatus> {
     let gate = gate?;
-    println!("Minecraft 26.2 detected; waiting for a world to finish loading before injection…");
+    println!("Minecraft 26.2+ detected; waiting for a world to finish loading before injection…");
 
     loop {
         if let Ok(Some(status)) = game.try_wait() {
@@ -517,7 +532,7 @@ fn wrap_game(command: &[String]) -> i32 {
         }
     };
     let service_ready = service.is_some();
-    // Capture the old latest.log before Java starts. The 26.2 readiness gate
+    // Capture the old latest.log before Java starts. The 26.2+ readiness gate
     // must only accept bytes written by this launch.
     let mut world_gate = WorldReadinessGate::for_environment();
     let existing: HashSet<u32> = targets::scan(owner_uid())
@@ -810,7 +825,7 @@ fn flush(log: &LogBuffer, printed: &mut usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::{exit_code, is_world_ready_log, spawn_game, wrapper_command, WorldReadinessGate};
+    use super::{exit_code, is_world_ready_log, needs_world_gate, spawn_game, wrapper_command, WorldReadinessGate};
     use std::fs::{self, OpenOptions};
     use std::io::Write;
 
@@ -832,6 +847,17 @@ mod tests {
         ];
         let status = spawn_game(&command).unwrap().wait().unwrap();
         assert_eq!(exit_code(status), 23);
+    }
+
+    #[test]
+    fn world_gate_applies_from_minecraft_26_2() {
+        assert!(needs_world_gate("26.2 Meteor"));
+        assert!(needs_world_gate("Fabric-26.3"));
+        assert!(needs_world_gate("27.1"));
+        assert!(!needs_world_gate("26.1"));
+        assert!(!needs_world_gate("1.21.11"));
+        assert!(!needs_world_gate("FO 1.21.11 NoN"));
+        assert!(!needs_world_gate(""));
     }
 
     #[test]

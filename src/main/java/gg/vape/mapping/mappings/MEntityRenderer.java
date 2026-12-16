@@ -227,6 +227,10 @@ extends Mapping {
     }
 
     private void G(Object object, Object object2) {
+        if (ForgeVersion.MC_26_3.d()) {
+            this.a.invokeVoidNoArgs(object);
+            return;
+        }
         this.a.invokeVoid(object, object2);
     }
 
@@ -523,7 +527,12 @@ extends Mapping {
             Class<Void> clazz25 = Void.TYPE;
             String string20 = "renderLevel";
             MEntityRenderer mEntityRenderer20 = this;
-            this.a = this.methodBuilder(string20, clazz25, classArray).setParameterTypesForVersion(ForgeVersion.MC_1_21_0.n(), MappedClasses.uy).setParameterTypesForVersion(ForgeVersion.MC_1_20_6.S(), Float.TYPE, Long.TYPE).buildMethod();
+            if (ForgeVersion.MC_26_3.d()) {
+                // 26.3: renderLevel() reads the frame state captured by extract().
+                this.a = this.Y(string20, true, clazz25, new Class[0]);
+            } else {
+                this.a = this.methodBuilder(string20, clazz25, classArray).setParameterTypesForVersion(ForgeVersion.MC_1_21_0.n(), MappedClasses.uy).setParameterTypesForVersion(ForgeVersion.MC_1_20_6.S(), Float.TYPE, Long.TYPE).buildMethod();
+            }
             if (ForgeVersion.MC_1_21_11.d()) {
                 Class[] classArray5;
                 String string21 = ForgeVersion.MC_26_1.d() ? "update" : "updateCamera";
@@ -630,7 +639,9 @@ extends Mapping {
             MEntityRenderer mEntityRenderer30 = this;
             this.Z = this.J(string31, bl27, clazz35);
             if (ForgeVersion.MC_1_16_5.d()) {
-                Class[] classArray13 = new Class[]{Float.TYPE, Long.TYPE, Boolean.TYPE};
+                // 26.3's GameRenderer#render() takes no arguments.
+                Class[] classArray13 = ForgeVersion.MC_26_3.d()
+                        ? new Class[]{} : new Class[]{Float.TYPE, Long.TYPE, Boolean.TYPE};
                 Class<Void> clazz36 = Void.TYPE;
                 boolean bl28 = true;
                 String string32 = "updateCameraAndRender";

@@ -21,7 +21,8 @@ public enum ForgeVersion {
     MC_1_21_10(60),
     MC_1_21_11(61),
     MC_26_1(100),
-    MC_26_2(110);
+    MC_26_2(110),
+    MC_26_3(120);
 
     public static int gameVersion;
     private final int H;

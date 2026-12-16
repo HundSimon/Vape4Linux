@@ -42,11 +42,14 @@ extends Mapping {
         String string2 = "height";
         MMouseHelper mMouseHelper2 = this;
         this.d = this.J(string2, bl2, clazz2);
-        Class<Boolean> clazz3 = Boolean.TYPE;
-        boolean bl3 = true;
-        String string3 = "vsync";
-        MMouseHelper mMouseHelper3 = this;
-        this.A = this.J(string3, bl3, clazz3);
+        if (!ForgeVersion.MC_26_3.d()) {
+            // Window#vsync is gone in 26.3 and nothing reads it.
+            Class<Boolean> clazz3 = Boolean.TYPE;
+            boolean bl3 = true;
+            String string3 = "vsync";
+            MMouseHelper mMouseHelper3 = this;
+            this.A = this.J(string3, bl3, clazz3);
+        }
         if (MMinecraft.Q() != null) {
             Class<Boolean> clazz4 = Boolean.TYPE;
             boolean bl4 = true;
@@ -138,7 +141,7 @@ extends Mapping {
     }
 
     private boolean u(Object object) {
-        return this.A.getBoolean(object);
+        return this.A != null && this.A.getBoolean(object);
     }
 
     public static int x(MMouseHelper mMouseHelper, Object object) {

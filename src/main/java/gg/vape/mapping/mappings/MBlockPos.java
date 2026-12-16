@@ -70,7 +70,10 @@ extends Mapping {
     private MBlockPos(String[] stringArray) {
         super(MappedClasses.lf);
         String[] stringArray2 = stringArray;
-        if (ForgeVersion.MC_1_20_6.d()) {
+        if (ForgeVersion.MC_26_3.d()) {
+            // BlockPos(Vec3i) is gone in 26.3; BlockPos.P() builds from ints on 1.20.6+.
+            this.V = null;
+        } else if (ForgeVersion.MC_1_20_6.d()) {
             Class[] classArray = new Class[]{MappedClasses.FD};
             Class<Void> clazz = Void.TYPE;
             boolean bl = false;

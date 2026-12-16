@@ -3,6 +3,7 @@ package gg.vape.mapping;
 import gg.vape.Vape;
 import gg.vape.asm.ITramsformNode;
 import gg.vape.asm.helper.DescUtils;
+import gg.vape.asm.helper.StaticCallValue;
 import gg.vape.asm.helper.TypedIndexedLocal;
 import gg.vape.asm.transform.ClassTransformer;
 import gg.vape.event.impl.EventPostRenderTick;
@@ -17,7 +18,12 @@ extends ClassTransformer {
     @Override
     public void transform() {
         MappingMethod mappingMethod = Vape.INSTANCE.getMappings().RY.J;
-        if (ForgeVersion.MC_1_21_4.d()) {
+        if (ForgeVersion.MC_26_3.d()) {
+            // 26.3: render() takes no arguments; fetch the frame's DeltaTracker instead.
+            this.injectEventAtEntry(mappingMethod, EventPreRenderTick.class,
+                    new StaticCallValue(Minecraft263Frame.OWNER, "currentDeltaTracker", "Ljava/lang/Object;"));
+            this.injectEventAtExit(mappingMethod, EventPostRenderTick.class, new ITramsformNode[0]);
+        } else if (ForgeVersion.MC_1_21_4.d()) {
             this.injectEventAtEntry(mappingMethod, EventPreRenderTick.class, new TypedIndexedLocal(1, DescUtils.getDescriptor(MappedClasses.uy)).setDescriptorClass(Object.class));
             this.injectEventAtExit(mappingMethod, EventPostRenderTick.class, new ITramsformNode[0]);
         }

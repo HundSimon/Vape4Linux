@@ -1,6 +1,7 @@
 package gg.vape.mapping.runtime;
 
 import gg.vape.Vape;
+import gg.vape.reflect.Vanilla263Mappings;
 import gg.vape.runtime.NativeBridge;
 import gg.vape.wrapper.impl.ForgeVersion;
 import java.util.LinkedHashMap;
@@ -87,6 +88,10 @@ public class RuntimeNameMappingRegistry {
             }
             case 110: {
                 memberNameRemapTable = new MemberNameRemapTableV110();
+                break;
+            }
+            case 120: {
+                memberNameRemapTable = new MemberNameRemapTableV120();
             }
         }
         if (memberNameRemapTable != null) {
@@ -151,6 +156,10 @@ public class RuntimeNameMappingRegistry {
                 classNameRemapTable = new ClassNameRemapTableV110();
                 break;
             }
+            case 120: {
+                classNameRemapTable = new ClassNameRemapTableV120();
+                break;
+            }
             default: {
                 classNameRemapTable = null;
             }
@@ -166,7 +175,16 @@ public class RuntimeNameMappingRegistry {
         if (classNameRemapTable == null) {
             return null;
         }
-        return classNameRemapTable.lookupRemappedClassName(sourceClassName);
+        String remapped = classNameRemapTable.lookupRemappedClassName(sourceClassName);
+        if (classNameRemapTable instanceof ClassNameRemapTableV120) {
+            // 26.3 moved classes the 26.2 tables still name (blaze3d -> renderpearl, ...).
+            String renamed = Vanilla263Mappings.renamedClass(
+                    remapped != null ? remapped : sourceClassName);
+            if (renamed != null) {
+                return renamed;
+            }
+        }
+        return remapped;
     }
 }
 

@@ -182,6 +182,10 @@ extends Entity {
     }
 
     public void m$src$V$15frh5h() {
+        if (ForgeVersion.MC_26_3.d()) {
+            gg.vape.mapping.mappings.Minecraft263Swing.swingMainHand(this.I);
+            return;
+        }
         if (ForgeVersion.MC_1_12_2.d()) {
             MEntityLivingBase.a(EntityLivingBase.vapeInstance.getMappings().hx, this.I, EnumHand.mainHand().getObject());
             return;

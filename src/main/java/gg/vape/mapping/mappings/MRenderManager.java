@@ -60,7 +60,9 @@ extends Mapping {
         if (ForgeVersion.MC_1_21_0.d()) {
             if (ForgeVersion.MC_1_21_4.d()) {
                 if (ForgeVersion.MC_1_21_10.d()) {
-                    Class[] classArray = new Class[]{MappedClasses.zc, MappedClasses.qh, Double.TYPE, Double.TYPE, Double.TYPE};
+                    Class[] classArray = ForgeVersion.MC_26_3.d()
+                            ? new Class[]{MappedClasses.zc, MappedClasses.qh, Double.TYPE, Double.TYPE, Double.TYPE, Float.TYPE}
+                            : new Class[]{MappedClasses.zc, MappedClasses.qh, Double.TYPE, Double.TYPE, Double.TYPE};
                     Class<Boolean> clazz = Boolean.TYPE;
                     boolean bl = true;
                     String string = "shouldRender";

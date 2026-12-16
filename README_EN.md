@@ -18,12 +18,15 @@ A research-oriented recovery project for the Vape 4.21 Java layer and Windows x6
 | 1.16.5 | | | |
 | 1.21.11 | ✓ | ✓ | ✓ |
 | 26.2 | ✓ | ✓ | ✓ |
+| 26.3 | ✓ | | untested |
 
 Injection into Lunar Client and Badlion Client 1.8.9 instances is also supported.
 
 Support for Minecraft 1.16.5 is poor; certain mappings, rendering, and module features may not function properly.
 
-**For version 26.2, please inject after joining a server or singleplayer world.**
+**For versions 26.2 and 26.3, please inject after joining a server or singleplayer world.**
+
+Minecraft 26.3 is supported only with the OpenGL graphics backend, which is the default; Vape draws its overlay with OpenGL and does not support the Vulkan backend. BackTrack is unavailable on 26.3 because the game now sends entity movement in a new delta format.
 
 All target instances must use a 64-bit JVM.
 

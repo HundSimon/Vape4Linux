@@ -19,6 +19,16 @@ public class MappingProfileSnapshotRegistry {
     private static int N;
 
     public static void h() {
+        if (k.isEmpty() && y.isEmpty()) {
+            return;
+        }
+        Vape.debugLog("Unresolved mappings: " + k.size() + " method(s), " + y.size() + " field(s)");
+        for (MappingMemberSnapshot snapshot : k) {
+            Vape.debugLog("  method " + snapshot.describe());
+        }
+        for (MappingMemberSnapshot snapshot : y) {
+            Vape.debugLog("  field " + snapshot.describe());
+        }
     }
 
     public static void Y() {
