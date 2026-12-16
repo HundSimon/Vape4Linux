@@ -7,6 +7,7 @@ pub mod inventory;
 pub mod items;
 pub mod keys;
 pub mod local;
+pub mod movement;
 pub mod notify;
 pub mod profile;
 pub mod ray;

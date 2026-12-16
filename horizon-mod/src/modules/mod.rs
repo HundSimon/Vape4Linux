@@ -54,6 +54,7 @@ pub fn register_all(registry: &mut Registry) {
     r(Box::new(render::item_esp::ItemEsp::default()));
     r(Box::new(world::mlg::Mlg::default()));
     r(Box::new(utility::auto_heal::AutoHeal::default()));
+    r(Box::new(utility::scaffold::Scaffold::default()));
     r(Box::new(render::prop_hunt::PropHunt::default()));
     r(Box::new(world::parkour::Parkour::default()));
     r(Box::new(world::murder_finder::MurderFinder::default()));

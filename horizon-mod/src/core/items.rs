@@ -59,7 +59,29 @@ pub fn entry_matches(entry: &str, host: &dyn ClientHost, stack: Option<&ItemStac
     let h: &dyn Host = host;
     let id = stack.item().id(h);
     let is_block = host.item_block(stack.item()).is_some();
-    in_group(&e, &id, is_block) || id.eq_ignore_ascii_case(&e) || path(&id).eq_ignore_ascii_case(&e)
+    in_group(&e, &id, is_block) || id.eq_ignore_ascii_case(&e) || path(&id).eq_ignore_ascii_case(&e) || name_matches(&e, path(&id))
+}
+
+/// A display name from the Java's lists (`Note Block`, `Monster Spawner`) against an item path.
+/// Names are lower case; spaces stand for underscores, and the old names that changed are mapped.
+pub fn name_matches(name: &str, path: &str) -> bool {
+    let n = name.replace(' ', "_");
+    let renamed = match n.as_str() {
+        "monster_spawner" => "spawner",
+        "enchantment_table" => "enchanting_table",
+        "block_of_redstone" => "redstone_block",
+        "lapis_lazuli_ore" => "lapis_ore",
+        "acacia_wood_stairs" => "acacia_stairs",
+        "wooden_pressure_plate" => "oak_pressure_plate",
+        "wooden_trapdoor" => "oak_trapdoor",
+        "shrub" => "short_grass",
+        "carpet" => return path.ends_with("_carpet"),
+        "button" => return path.ends_with("_button"),
+        "mushroom" => return path.ends_with("_mushroom"),
+        "snow" => return path == "snow" || path == "snow_block",
+        other => other,
+    };
+    path == renamed
 }
 
 /// `LimitValue.matches` for the held item: an empty list matches everything; otherwise any
