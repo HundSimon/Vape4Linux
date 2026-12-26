@@ -3,7 +3,7 @@ name: 持续集成
 on:
   push:
     branches:
-      - main
+      - '**'
   pull_request:
   workflow_dispatch:
 
@@ -63,3 +63,54 @@ jobs:
           path: build/injection/
           if-no-files-found: error
           retention-days: 14
+
+  linux-injection:
+    name: 构建并测试 Linux 注入
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 配置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 配置 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      # 把真实的 agent 注入一个测试 JVM，分别走 Attach 与 ptrace 两条路径。
+      - name: 构建注入包并运行注入测试
+        run: sh ./gradlew linuxAgentSmokeTest linuxForceInjectionSmokeTest --stacktrace
+
+      - name: 上传注入日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-injection-logs
+          path: |
+            build/injection/*.log
+            build/linux-*-smoke/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  linux-app:
+    name: 测试 OpenVape 桌面程序
+    runs-on: ubuntu-latest
+    # 需要 libadwaita 1.9，Ubuntu LTS 的版本太旧。
+    container: archlinux:latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 安装依赖
+        run: pacman -Syu --noconfirm --needed base-devel git rust gtk4 libadwaita
+
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 运行测试
+        working-directory: gui
+        run: cargo test --locked
