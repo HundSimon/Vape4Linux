@@ -36,7 +36,7 @@ public final class Vanilla12111Mappings {
         return MAPPINGS.lookupFieldSrgName(field);
     }
 
-    static String lookupMethodSrgName(Method method) {
+    public static String lookupMethodSrgName(Method method) {
         return MAPPINGS.lookupMethodSrgName(method);
     }
 
