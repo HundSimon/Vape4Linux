@@ -55,6 +55,7 @@ impl App {
         };
 
         let mode = self.inject_mode;
+        self.bootstrap_logs = artifacts.log_offsets(target.pid);
         match injection_ops::launch(&target, &artifacts, mode, &java, self.owner_uid, &self.log) {
             Ok(job) => {
                 self.inject_target = Some(target.pid);
@@ -87,15 +88,12 @@ impl App {
     }
 
     /// Watches the native bootstrap log after the injector process exits.
-    pub(crate) fn watch_bootstrap(&mut self, pid: u32) {
-        let Some(artifacts) = self.artifacts.clone() else {
-            return;
-        };
+    pub(crate) fn watch_bootstrap(&mut self) {
         if let Some(cancel) = self.bootstrap_cancel.take() {
             cancel.cancel();
         }
         let cancel = CancelToken::new();
         self.bootstrap_cancel = Some(cancel.clone());
-        injection_ops::watch_bootstrap(pid, &artifacts, self.tx.clone(), cancel);
+        injection_ops::watch_bootstrap(self.bootstrap_logs.clone(), self.tx.clone(), cancel);
     }
 }

@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::domain::injection::{
     Artifacts, InjectMode, ATTACH_FAILED_MARKER, FORCE_FAILED_MARKER, THREAD_TIMEOUT_MARKER,
-    VERIFIED_MARKER,
+    VERIFIED_MARKER, WORLD_REQUIRED_MARKER, WORLD_REQUIRED_REASON,
 };
 use crate::domain::target::Target;
 use crate::services::java::JavaRuntime;
@@ -253,13 +253,38 @@ pub fn interpret(mode: InjectMode, job: &Job) -> Result<String, String> {
     }
 }
 
+/// The result recorded in one attempt's log output, once there is one.
+fn bootstrap_result(text: &str) -> Option<Result<String, String>> {
+    if text.contains(VERIFIED_MARKER) {
+        return Some(Ok(VERIFIED_MARKER.to_string()));
+    }
+    let marker = [FORCE_FAILED_MARKER, ATTACH_FAILED_MARKER]
+        .into_iter()
+        .find(|marker| text.contains(marker))?;
+    Some(Err(if text.contains(WORLD_REQUIRED_MARKER) {
+        WORLD_REQUIRED_REASON.to_string()
+    } else {
+        format!("The native bootstrap reported {marker}")
+    }))
+}
+
+/// Reads what was appended to a log after `offset`.
+fn read_from(path: &Path, offset: u64) -> Option<String> {
+    let bytes = std::fs::read(path).ok()?;
+    // A shorter file was replaced, so all of it is new.
+    let start = usize::try_from(offset)
+        .ok()
+        .filter(|start| *start <= bytes.len())
+        .unwrap_or(0);
+    Some(String::from_utf8_lossy(&bytes[start..]).into_owned())
+}
+
 /// Watches the native bootstrap log until the payload reports that it is live.
 ///
 /// This is the only reliable confirmation: the injector returns as soon as the
 /// library is loaded, while the payload still has to attach to the render
-/// thread.
-pub fn watch_bootstrap(pid: u32, artifacts: &Artifacts, tx: Sender<Msg>, cancel: CancelToken) {
-    let candidates = artifacts.log_candidates(pid);
+/// thread. `logs` comes from [`Artifacts::log_offsets`], taken before launch.
+pub fn watch_bootstrap(logs: Vec<(PathBuf, u64)>, tx: Sender<Msg>, cancel: CancelToken) {
     let deadline = Instant::now() + Duration::from_secs(95);
     std::thread::spawn(move || {
         let mut last_seen: Option<String> = None;
@@ -267,47 +292,20 @@ pub fn watch_bootstrap(pid: u32, artifacts: &Artifacts, tx: Sender<Msg>, cancel:
             if cancel.stopped() {
                 return;
             }
-            for path in &candidates {
-                let Ok(text) = std::fs::read_to_string(path) else {
+            for (path, offset) in &logs {
+                let Some(text) = read_from(path, *offset) else {
                     continue;
                 };
-                if text.contains(VERIFIED_MARKER) {
-                    let _ = tx.send(Msg::Bootstrap(Ok(VERIFIED_MARKER.to_string())));
+                if let Some(result) = bootstrap_result(&text) {
+                    let _ = tx.send(Msg::Bootstrap(result));
                     return;
                 }
-                if text.contains(FORCE_FAILED_MARKER) {
-                    let _ = tx.send(Msg::Bootstrap(Err(
-                        "The native bootstrap reported FORCE_BOOTSTRAP_FAILED".to_string(),
-                    )));
-                    return;
-                }
-                if text.contains(ATTACH_FAILED_MARKER) {
-                    let _ = tx.send(Msg::Bootstrap(Err(
-                        "The native bootstrap reported ATTACH_BOOTSTRAP_FAILED".to_string(),
-                    )));
-                    return;
-                }
-                if let Some(line) = text
-                    .lines()
-                    .rev()
-                    .find(|line| !line.trim().is_empty())
-                    .map(|line| line.to_string())
-                {
-                    last_seen = Some(line);
+                if let Some(line) = text.lines().rev().find(|line| !line.trim().is_empty()) {
+                    last_seen = Some(line.to_string());
                 }
             }
             if Instant::now() >= deadline {
-                let detail = last_seen
-                    .filter(|line| !line.contains("Loading Linux payload"))
-                    .or_else(|| {
-                        std::fs::read_to_string(candidates.first()?)
-                            .ok()?
-                            .lines()
-                            .rev()
-                            .find(|line| !line.trim().is_empty())
-                            .map(|line| line.to_string())
-                    });
-                let reason = match detail {
+                let reason = match last_seen {
                     Some(line) if line.contains(THREAD_TIMEOUT_MARKER) => {
                         "The payload could not find the Minecraft client thread".to_string()
                     }
@@ -332,4 +330,43 @@ pub fn bootstrap_tail(pid: u32, artifacts: &Artifacts, lines: usize) -> Option<S
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{bootstrap_result, read_from, VERIFIED_MARKER, WORLD_REQUIRED_REASON};
+
+    const REFUSED: &str = "NativeBridge.start: java.lang.IllegalStateException: \
+        WORLD_REQUIRED: join a world or server first, then inject again\n\
+        ATTACH_BOOTSTRAP_FAILED\n";
+
+    #[test]
+    fn a_missing_world_is_reported_as_the_reason() {
+        assert_eq!(
+            bootstrap_result(REFUSED),
+            Some(Err(WORLD_REQUIRED_REASON.to_string()))
+        );
+        assert_eq!(
+            bootstrap_result("ATTACH_BOOTSTRAP_FAILED\n"),
+            Some(Err(
+                "The native bootstrap reported ATTACH_BOOTSTRAP_FAILED".to_string()
+            ))
+        );
+        assert_eq!(bootstrap_result("Loading Linux payload\n"), None);
+    }
+
+    #[test]
+    fn a_retry_ignores_the_previous_attempts_result() {
+        let path = std::env::temp_dir().join(format!("openvape-retry-{}.log", std::process::id()));
+        std::fs::write(&path, REFUSED).unwrap();
+        let offset = REFUSED.len() as u64;
+        assert_eq!(bootstrap_result(&read_from(&path, offset).unwrap()), None);
+
+        std::fs::write(&path, format!("{REFUSED}{VERIFIED_MARKER}\n")).unwrap();
+        assert_eq!(
+            bootstrap_result(&read_from(&path, offset).unwrap()),
+            Some(Ok(VERIFIED_MARKER.to_string()))
+        );
+        std::fs::remove_file(&path).unwrap();
+    }
 }

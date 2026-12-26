@@ -11,6 +11,7 @@ import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Resolves official names in the unobfuscated Minecraft 26.2 client. */
 public final class Vanilla262Mappings {
@@ -54,6 +55,27 @@ public final class Vanilla262Mappings {
     static boolean isRuntimePresent(String versionId, int worldVersion,
                                     int protocolVersion,
                                     ClassLoader... preferredLoaders) {
+        return isRuntimePresent(version -> versionId.equals(getString(version, "id"))
+                && versionId.equals(getString(version, "name"))
+                && getInteger(version, "world_version") == worldVersion
+                && getInteger(version, "protocol_version") == protocolVersion,
+                preferredLoaders);
+    }
+
+    /** Matches a release and its patch releases, e.g. 26.1 and 26.1.2. */
+    static boolean isReleaseFamilyPresent(String versionId, int protocolVersion,
+                                          ClassLoader... preferredLoaders) {
+        return isRuntimePresent(version -> {
+            String id = getString(version, "id");
+            return id != null
+                    && (id.equals(versionId) || id.startsWith(versionId + "."))
+                    && id.equals(getString(version, "name"))
+                    && getInteger(version, "protocol_version") == protocolVersion;
+        }, preferredLoaders);
+    }
+
+    private static boolean isRuntimePresent(Predicate<JsonObject> versionMatcher,
+                                            ClassLoader... preferredLoaders) {
         for (ClassLoader loader : candidateLoaders(preferredLoaders)) {
             Class<?> minecraftClass = resolveRuntimeClass(
                     MINECRAFT_CLASS, loader);
@@ -78,8 +100,7 @@ public final class Vanilla262Mappings {
                 continue;
             }
             if (matchesMinecraftStructure(minecraftClass)
-                    && matchesVersionMetadata(minecraftClass, versionId,
-                            worldVersion, protocolVersion)) {
+                    && matchesVersionMetadata(minecraftClass, versionMatcher)) {
                 return true;
             }
         }
@@ -107,9 +128,7 @@ public final class Vanilla262Mappings {
     }
 
     private static boolean matchesVersionMetadata(Class<?> minecraftClass,
-                                                  String versionId,
-                                                  int worldVersion,
-                                                  int protocolVersion) {
+                                                  Predicate<JsonObject> versionMatcher) {
         try (InputStream stream = minecraftClass.getResourceAsStream(
                 "/version.json")) {
             if (stream == null) {
@@ -121,10 +140,7 @@ public final class Vanilla262Mappings {
                 return false;
             }
             JsonObject version = element.getAsJsonObject();
-            return versionId.equals(getString(version, "id"))
-                    && versionId.equals(getString(version, "name"))
-                    && getInteger(version, "world_version") == worldVersion
-                    && getInteger(version, "protocol_version") == protocolVersion
+            return versionMatcher.test(version)
                     && getInteger(version, "java_version") == 25;
         }
         catch (Exception ignored) {

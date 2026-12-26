@@ -335,10 +335,12 @@ static jobject find_client_class_loader(JNIEnv *env) {
 }
 
 /*
- * ModLauncher 10.2+ defines game classes in ModuleClassLoader, which cannot
- * see an ordinary child URLClassLoader. Add only the product packages to its
- * package routing table so transformed game classes and the bootstrap use the
- * same gg.vape class identities without replacing Forge's global fallback.
+ * ModLauncher 10.2+ and NeoForge's FancyModLoader define game classes in a
+ * ModuleClassLoader, which cannot see an ordinary child URLClassLoader. Add
+ * only the product packages to its package routing table so transformed game
+ * classes and the bootstrap use the same gg.vape class identities without
+ * replacing the loader's global fallback. Forge names that table
+ * packageToParentLoader; NeoForge names it parentLoaders.
  *
  * Returns 1 when installed, 0 when the loader is not modular, and -1
  * when a compatible loader was detected but setup failed.
@@ -376,10 +378,17 @@ static int install_modular_payload_loader(
         if ((*env)->ExceptionCheck(env)) {
             (*env)->ExceptionClear(env);
         }
+        package_routes_field = (*env)->GetFieldID(env, runtime_loader_class,
+                "parentLoaders", "Ljava/util/Map;");
+    }
+    if (package_routes_field == NULL) {
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+        }
         modular_loader_marker = (*env)->GetMethodID(env, runtime_loader_class,
                 "setFallbackClassLoader", "(Ljava/lang/ClassLoader;)V");
         if (modular_loader_marker != NULL) {
-            vape_log(L"ModLauncher package routing field is unavailable");
+            vape_log(L"ModuleClassLoader package routing field is unavailable");
             return -1;
         }
         if ((*env)->ExceptionCheck(env)) {
@@ -480,7 +489,7 @@ static int install_modular_payload_loader(
 
     (*env)->DeleteLocalRef(env, *loader);
     *loader = payload_loader;
-    vape_log(L"installed payload package routes on ModLauncher ModuleClassLoader");
+    vape_log(L"installed payload package routes on ModuleClassLoader");
     return 1;
 }
 

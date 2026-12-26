@@ -6,6 +6,10 @@ use std::path::{Path, PathBuf};
 pub const VERIFIED_MARKER: &str = "NativeBridge.start completed; Linux injection is active";
 pub const FORCE_FAILED_MARKER: &str = "FORCE_BOOTSTRAP_FAILED";
 pub const ATTACH_FAILED_MARKER: &str = "ATTACH_BOOTSTRAP_FAILED";
+/// Written before a failure marker when the game has no world open yet.
+pub const WORLD_REQUIRED_MARKER: &str = "WORLD_REQUIRED";
+pub const WORLD_REQUIRED_REASON: &str =
+    "Join a world or server first, then inject again. No game restart is needed.";
 pub const THREAD_TIMEOUT_MARKER: &str = "Minecraft client/render thread was not found";
 
 /// How the agent is loaded into the target JVM.
@@ -120,6 +124,19 @@ impl Artifacts {
 
     pub fn ready(&self) -> bool {
         self.missing().is_empty()
+    }
+
+    /// Current end of each bootstrap log. The payload appends to one log per
+    /// PID, so this must be taken before launching: it separates a new attempt
+    /// from the result of an earlier one.
+    pub fn log_offsets(&self, pid: u32) -> Vec<(PathBuf, u64)> {
+        self.log_candidates(pid)
+            .into_iter()
+            .map(|path| {
+                let length = std::fs::metadata(&path).map_or(0, |meta| meta.len());
+                (path, length)
+            })
+            .collect()
     }
 
     /// Directories that may hold the native bootstrap log for a PID.

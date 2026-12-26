@@ -11,6 +11,7 @@ import gg.vape.reflect.Vanilla1206Mappings;
 import gg.vape.reflect.Vanilla12111Mappings;
 import gg.vape.reflect.Vanilla1710Mappings;
 import gg.vape.reflect.Vanilla189Mappings;
+import gg.vape.reflect.Vanilla261Mappings;
 import gg.vape.reflect.Vanilla262Mappings;
 import gg.vape.reflect.Vanilla263Mappings;
 import gg.vape.input.PlatformInputBridge;
@@ -40,6 +41,9 @@ public class NativeBridge {
             + "{\"title\":\"Settings\",\"x\":32,\"y\":32,\"visible\":false,\"pinned\":false},"
             + "{\"title\":\"ModuleSearch\",\"x\":32,\"y\":32,\"visible\":false,\"pinned\":false}"
             + "]}]}";
+    /** The desktop app looks for the WORLD_REQUIRED prefix in the native log. */
+    private static final String WORLD_REQUIRED_MESSAGE =
+            "WORLD_REQUIRED: join a world or server first, then inject again";
     private static boolean forgeAbsent = true;
     private static volatile int vanillaMappingVersion;
     private static volatile boolean badlion189Runtime;
@@ -352,6 +356,13 @@ public class NativeBridge {
     }
 
     public static void start() throws Throwable {
+        // Refuse before any hook is installed, so the same game can be injected
+        // again once a world is open.
+        if (Vanilla261Mappings.isWaitingForWorld(
+                Thread.currentThread().getContextClassLoader(),
+                NativeBridge.class.getClassLoader())) {
+            throw new IllegalStateException(WORLD_REQUIRED_MESSAGE);
+        }
         forgeAbsent = !isClassPresent("net.minecraftforge.common.ForgeVersion")
                 && !isClassPresent("net.minecraftforge.fml.loading.FMLLoader");
         // The GLFW bridge is independent from account and recovered mapping
@@ -667,6 +678,7 @@ public class NativeBridge {
         boolean vanilla1206 = Vanilla1206Mappings.isRuntimePresent(preferredLoaders);
         boolean vanilla12111 = Vanilla12111Mappings.isRuntimePresent(preferredLoaders);
         boolean fabric12111 = Fabric12111Mappings.isRuntimePresent(preferredLoaders);
+        boolean vanilla261 = Vanilla261Mappings.isRuntimePresent(preferredLoaders);
         boolean vanilla262 = Vanilla262Mappings.isRuntimePresent(preferredLoaders);
         boolean fabric262 = Fabric262Mappings.isRuntimePresent(preferredLoaders);
         boolean vanilla263 = Vanilla263Mappings.isRuntimePresent(preferredLoaders);
@@ -675,6 +687,7 @@ public class NativeBridge {
                 + (vanilla189 ? 1 : 0) + (vanilla1122 ? 1 : 0)
                 + (vanilla1206 ? 1 : 0)
                 + (vanilla12111 || fabric12111 ? 1 : 0)
+                + (vanilla261 ? 1 : 0)
                 + (vanilla262 || fabric262 ? 1 : 0)
                 + (vanilla263 || fabric263 ? 1 : 0);
         if (matchingVersions == 1) {
@@ -692,6 +705,8 @@ public class NativeBridge {
                 detectedVersion = 50;
             } else if (vanilla12111 || fabric12111) {
                 detectedVersion = 61;
+            } else if (vanilla261) {
+                detectedVersion = 100;
             } else if (vanilla262 || fabric262) {
                 detectedVersion = 110;
             } else {
@@ -815,6 +830,10 @@ public class NativeBridge {
                         internalName, contextLoader, bridgeLoader);
             }
             return Vanilla12111Mappings.resolveClass(
+                    internalName, contextLoader, bridgeLoader);
+        }
+        if (mappingVersion == 100) {
+            return Vanilla261Mappings.resolveClass(
                     internalName, contextLoader, bridgeLoader);
         }
         if (mappingVersion == 110) {

@@ -12,7 +12,7 @@ use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
 
 use crate::domain::config::Settings;
-use crate::domain::injection::{Artifacts, InjectMode};
+use crate::domain::injection::{Artifacts, InjectMode, WORLD_REQUIRED_REASON};
 use crate::domain::service::ServiceConfig;
 use crate::domain::target::Target;
 use crate::services::discovery as targets;
@@ -290,7 +290,7 @@ fn is_world_ready_log(text: &str) -> bool {
     })
 }
 
-/// Minecraft 26.2 and later only accept injection once a world has loaded.
+/// Minecraft 26.1 and later only accept injection once a world has loaded.
 /// Prism/Fjord expose the instance name, which conventionally carries the
 /// game version (e.g. "26.3 Fabric").
 fn needs_world_gate(instance: &str) -> bool {
@@ -302,7 +302,7 @@ fn needs_world_gate(instance: &str) -> bool {
             let minor: u32 = parts.next()?.parse().ok()?;
             Some((major, minor))
         })
-        .any(|(major, minor)| major > 26 || (major == 26 && minor >= 2))
+        .any(|(major, minor)| major > 26 || (major == 26 && minor >= 1))
 }
 
 struct WorldReadinessGate {
@@ -382,7 +382,7 @@ fn wait_for_world_ready(
     gate: Option<&mut WorldReadinessGate>,
 ) -> Option<ExitStatus> {
     let gate = gate?;
-    println!("Minecraft 26.2+ detected; waiting for a world to finish loading before injection…");
+    println!("Minecraft 26.1+ detected; waiting for a world to finish loading before injection…");
 
     loop {
         if let Ok(Some(status)) = game.try_wait() {
@@ -396,6 +396,15 @@ fn wait_for_world_ready(
     }
 }
 
+/// How one injection attempt of a wrapper session ended.
+enum WrappedInjection {
+    Exited(ExitStatus),
+    /// The payload refused because no world is open yet.
+    NeedsWorld,
+    Finished,
+}
+
+/// Injects into the wrapped game, trying again while it has no world open.
 fn inject_wrapped_target(
     game: &mut Child,
     target: &Target,
@@ -403,13 +412,42 @@ fn inject_wrapped_target(
     log: &LogBuffer,
     printed: &mut usize,
 ) -> Option<ExitStatus> {
+    loop {
+        match try_inject_wrapped_target(game, target, force, log, printed) {
+            WrappedInjection::Exited(status) => return Some(status),
+            WrappedInjection::Finished => return None,
+            WrappedInjection::NeedsWorld => {}
+        }
+        // Every elevated attempt would ask for the password again.
+        if force && util::ptrace_needs_root(target.pid) {
+            eprintln!("openvape: {WORLD_REQUIRED_REASON}");
+            return None;
+        }
+        println!("No world is open yet; trying again in 10 seconds…");
+        let retry_at = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < retry_at {
+            if let Ok(Some(status)) = game.try_wait() {
+                return Some(status);
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    }
+}
+
+fn try_inject_wrapped_target(
+    game: &mut Child,
+    target: &Target,
+    force: bool,
+    log: &LogBuffer,
+    printed: &mut usize,
+) -> WrappedInjection {
     // `/proc` exposes the Java command line immediately after exec. Give
     // HotSpot a brief moment to install its attach signal machinery, while
     // still noticing a game that exits during startup.
     let attach_at = Instant::now() + Duration::from_secs(2);
     while Instant::now() < attach_at {
         if let Ok(Some(status)) = game.try_wait() {
-            return Some(status);
+            return WrappedInjection::Exited(status);
         }
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -421,18 +459,19 @@ fn inject_wrapped_target(
     };
     let Some(artifacts) = inject::find_artifacts(util::repo_root().as_deref()) else {
         eprintln!("openvape: the injection bundle was not found (build/injection)");
-        return None;
+        return WrappedInjection::Finished;
     };
     let Some(java) = java::discover_java(17, None) else {
         eprintln!("openvape: no Java 17+ runtime found for the injector");
-        return None;
+        return WrappedInjection::Finished;
     };
+    let bootstrap_logs = artifacts.log_offsets(target.pid);
     let mut injector = match inject::launch(target, &artifacts, mode, &java, owner_uid(), log) {
         Ok(job) => job,
         Err(error) => {
             flush(log, printed);
             eprintln!("openvape: {error}");
-            return None;
+            return WrappedInjection::Finished;
         }
     };
 
@@ -442,7 +481,7 @@ fn inject_wrapped_target(
         flush(log, printed);
         if let Ok(Some(status)) = game.try_wait() {
             injector.terminate();
-            return Some(status);
+            return WrappedInjection::Exited(status);
         }
         if injector.poll().is_some() {
             break;
@@ -450,7 +489,7 @@ fn inject_wrapped_target(
         if Instant::now() >= deadline {
             injector.terminate();
             eprintln!("openvape: the injector timed out");
-            return None;
+            return WrappedInjection::Finished;
         }
         std::thread::sleep(Duration::from_millis(80));
     }
@@ -460,42 +499,45 @@ fn inject_wrapped_target(
         Ok(message) => println!("{message}"),
         Err(error) => {
             eprintln!("openvape: {error}");
-            return None;
+            return WrappedInjection::Finished;
         }
     }
 
     println!("Waiting for the payload to confirm (up to 95s)…");
     let (tx, rx) = std::sync::mpsc::channel();
     let cancel = CancelToken::new();
-    inject::watch_bootstrap(target.pid, &artifacts, tx, cancel.clone());
+    inject::watch_bootstrap(bootstrap_logs, tx, cancel.clone());
     let deadline = Instant::now() + Duration::from_secs(100);
     loop {
         if let Ok(Some(status)) = game.try_wait() {
             cancel.cancel();
-            return Some(status);
+            return WrappedInjection::Exited(status);
         }
         match rx.try_recv() {
             Ok(Msg::Bootstrap(Ok(_))) => {
                 println!("Verified: the agent is active in PID {}.", target.pid);
-                return None;
+                return WrappedInjection::Finished;
+            }
+            Ok(Msg::Bootstrap(Err(reason))) if reason == WORLD_REQUIRED_REASON => {
+                return WrappedInjection::NeedsWorld;
             }
             Ok(Msg::Bootstrap(Err(reason))) => {
                 eprintln!("openvape: {reason}");
                 if let Some(tail) = inject::bootstrap_tail(target.pid, &artifacts, 8) {
                     eprintln!("--- native bootstrap log ---\n{tail}");
                 }
-                return None;
+                return WrappedInjection::Finished;
             }
             Ok(_) | Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
                 eprintln!("openvape: the payload verification worker stopped");
-                return None;
+                return WrappedInjection::Finished;
             }
         }
         if Instant::now() >= deadline {
             cancel.cancel();
             eprintln!("openvape: no payload confirmation was received");
-            return None;
+            return WrappedInjection::Finished;
         }
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -532,7 +574,7 @@ fn wrap_game(command: &[String]) -> i32 {
         }
     };
     let service_ready = service.is_some();
-    // Capture the old latest.log before Java starts. The 26.2+ readiness gate
+    // Capture the old latest.log before Java starts. The 26.1+ readiness gate
     // must only accept bytes written by this launch.
     let mut world_gate = WorldReadinessGate::for_environment();
     let existing: HashSet<u32> = targets::scan(owner_uid())
@@ -738,6 +780,7 @@ fn inject(pid: u32, force: bool, wait: bool) -> i32 {
     };
 
     let log = LogBuffer::new();
+    let bootstrap_logs = artifacts.log_offsets(target.pid);
     let job = match inject::launch(&target, &artifacts, mode, &java, owner_uid(), &log) {
         Ok(job) => job,
         Err(error) => {
@@ -781,7 +824,7 @@ fn inject(pid: u32, force: bool, wait: bool) -> i32 {
     println!("Waiting for the payload to confirm (up to 95s)…");
     let (tx, rx) = std::sync::mpsc::channel();
     let cancel = CancelToken::new();
-    inject::watch_bootstrap(target.pid, &artifacts, tx, cancel);
+    inject::watch_bootstrap(bootstrap_logs, tx, cancel);
     match rx.recv_timeout(Duration::from_secs(100)) {
         Ok(Msg::Bootstrap(Ok(_))) => {
             println!("Verified: the agent is active in PID {}", target.pid);
@@ -850,11 +893,12 @@ mod tests {
     }
 
     #[test]
-    fn world_gate_applies_from_minecraft_26_2() {
+    fn world_gate_applies_from_minecraft_26_1() {
         assert!(needs_world_gate("26.2 Meteor"));
         assert!(needs_world_gate("Fabric-26.3"));
         assert!(needs_world_gate("27.1"));
-        assert!(!needs_world_gate("26.1"));
+        assert!(needs_world_gate("NeoForge 26.1.2"));
+        assert!(needs_world_gate("26.1"));
         assert!(!needs_world_gate("1.21.11"));
         assert!(!needs_world_gate("FO 1.21.11 NoN"));
         assert!(!needs_world_gate(""));

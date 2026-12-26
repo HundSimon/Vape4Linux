@@ -66,6 +66,8 @@ pub struct App {
     pub(crate) inject_target: Option<u32>,
     pub(crate) inject_mode: InjectMode,
     pub(crate) bootstrap_cancel: Option<CancelToken>,
+    /// Bootstrap logs and their length when the current injection started.
+    pub(crate) bootstrap_logs: Vec<(PathBuf, u64)>,
     pub(crate) status: Option<(LogKind, String)>,
 
     // Diagnostics
@@ -113,6 +115,7 @@ impl App {
             inject_target: None,
             inject_mode,
             bootstrap_cancel: None,
+            bootstrap_logs: Vec::new(),
             status: None,
             log: LogBuffer::new(),
             tx,
@@ -355,8 +358,8 @@ impl App {
                         LogKind::Good,
                         format!("{message} — waiting for the payload to confirm"),
                     ));
-                    if let Some(pid) = pid {
-                        self.watch_bootstrap(pid);
+                    if pid.is_some() {
+                        self.watch_bootstrap();
                     }
                 }
                 Err(error) => {
