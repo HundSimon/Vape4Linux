@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 use sha2::{Digest, Sha256};
 
 use crate::domain::injection::{
-    Artifacts, InjectMode, ATTACH_FAILED_MARKER, FORCE_FAILED_MARKER, THREAD_TIMEOUT_MARKER,
-    VERIFIED_MARKER, WORLD_REQUIRED_MARKER, WORLD_REQUIRED_REASON,
+    Artifacts, InjectMode, ATTACH_FAILED_MARKER, FORCE_FAILED_MARKER, STARTUP_FAILED_MARKER,
+    THREAD_TIMEOUT_MARKER, VERIFIED_MARKER, WORLD_REQUIRED_MARKER, WORLD_REQUIRED_REASON,
 };
 use crate::domain::target::Target;
 use crate::services::java::JavaRuntime;
@@ -263,6 +263,9 @@ fn bootstrap_result(text: &str) -> Option<Result<String, String>> {
         .find(|marker| text.contains(marker))?;
     Some(Err(if text.contains(WORLD_REQUIRED_MARKER) {
         WORLD_REQUIRED_REASON.to_string()
+    } else if let Some((_, rest)) = text.split_once(STARTUP_FAILED_MARKER) {
+        let reason = rest.lines().next().unwrap_or_default().trim_end();
+        format!("Vape could not start: {reason}. Restart the game before injecting again.")
     } else {
         format!("The native bootstrap reported {marker}")
     }))
@@ -341,7 +344,7 @@ mod tests {
         ATTACH_BOOTSTRAP_FAILED\n";
 
     #[test]
-    fn a_missing_world_is_reported_as_the_reason() {
+    fn failures_are_reported_with_their_reason() {
         assert_eq!(
             bootstrap_result(REFUSED),
             Some(Err(WORLD_REQUIRED_REASON.to_string()))
@@ -350,6 +353,13 @@ mod tests {
             bootstrap_result("ATTACH_BOOTSTRAP_FAILED\n"),
             Some(Err(
                 "The native bootstrap reported ATTACH_BOOTSTRAP_FAILED".to_string()
+            ))
+        );
+        assert_eq!(
+            bootstrap_result("x: STARTUP_FAILED: no frames\nATTACH_BOOTSTRAP_FAILED\n"),
+            Some(Err(
+                "Vape could not start: no frames. Restart the game before injecting again."
+                    .to_string()
             ))
         );
         assert_eq!(bootstrap_result("Loading Linux payload\n"), None);

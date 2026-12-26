@@ -41,7 +41,8 @@ public class NativeBridge {
             + "{\"title\":\"Settings\",\"x\":32,\"y\":32,\"visible\":false,\"pinned\":false},"
             + "{\"title\":\"ModuleSearch\",\"x\":32,\"y\":32,\"visible\":false,\"pinned\":false}"
             + "]}]}";
-    /** The desktop app looks for the WORLD_REQUIRED prefix in the native log. */
+    /** The desktop app looks for these two prefixes in the native log. */
+    private static final String STARTUP_FAILED_PREFIX = "STARTUP_FAILED: ";
     private static final String WORLD_REQUIRED_MESSAGE =
             "WORLD_REQUIRED: join a world or server first, then inject again";
     private static boolean forgeAbsent = true;
@@ -358,9 +359,7 @@ public class NativeBridge {
     public static void start() throws Throwable {
         // Refuse before any hook is installed, so the same game can be injected
         // again once a world is open.
-        if (Vanilla261Mappings.isWaitingForWorld(
-                Thread.currentThread().getContextClassLoader(),
-                NativeBridge.class.getClassLoader())) {
+        if (NativeBridge.isWaitingForWorld()) {
             throw new IllegalStateException(WORLD_REQUIRED_MESSAGE);
         }
         forgeAbsent = !isClassPresent("net.minecraftforge.common.ForgeVersion")
@@ -370,7 +369,7 @@ public class NativeBridge {
         // even when an optional legacy initialization stage fails.
         GlfwWaylandInputHook.installAsync();
         Vape vape = new Vape();
-        NativeBridge.invokeVoidInit(vape, "loadMappings");
+        Throwable mappingFailure = NativeBridge.invokeVoidInit(vape, "loadMappings");
         if (badlion189Runtime) {
             NativeBridge.sce("Runtime profile: Badlion Client 1.8.9 (vanilla SRG namespace)");
         }
@@ -380,10 +379,41 @@ public class NativeBridge {
         } else {
             NativeBridge.sce("OK initAccountInfo");
         }
-        NativeBridge.invokeVoidInit(vape, "initializeManagers");
+        Throwable failure = NativeBridge.invokeVoidInit(vape, "initializeManagers");
+        if (failure != null) {
+            // Broken mappings make the later stage fail too; report the origin.
+            Throwable origin = mappingFailure != null ? mappingFailure : failure;
+            String reason = origin instanceof IllegalStateException
+                    ? origin.getMessage() : String.valueOf(origin);
+            throw new IllegalStateException(STARTUP_FAILED_PREFIX + reason, origin);
+        }
     }
 
-    private static void invokeVoidInit(Vape vape, String name) {
+    /**
+     * True when this is a 26.x client that has no world yet. Minecraft binds
+     * item components while a world loads, and the interface cannot be built
+     * without them. An unreadable client state does not block injection.
+     */
+    private static boolean isWaitingForWorld() {
+        int mappingVersion = detectVanillaMappingVersion(
+                Thread.currentThread().getContextClassLoader(),
+                NativeBridge.class.getClassLoader());
+        if (mappingVersion < 100) {
+            return false;
+        }
+        try {
+            Class<?> minecraftClass = gvc("net/minecraft/client/Minecraft");
+            Object minecraft = minecraftClass.getMethod("getInstance").invoke(null);
+            return minecraft == null
+                    || minecraftClass.getField("level").get(minecraft) == null;
+        }
+        catch (ReflectiveOperationException | RuntimeException unreadable) {
+            return false;
+        }
+    }
+
+    /** Runs one startup stage and returns what it threw, or null. */
+    private static Throwable invokeVoidInit(Vape vape, String name) {
         for (Method method : Vape.class.getDeclaredMethods()) {
             if (!method.getName().equals(name) || !method.getReturnType().equals(Void.TYPE)) continue;
             NativeBridge.sce("LOAD " + name);
@@ -391,16 +421,20 @@ public class NativeBridge {
             try {
                 method.invoke(vape, new Object[0]);
                 NativeBridge.sce("OK " + name);
+                return null;
             }
             catch (java.lang.reflect.InvocationTargetException wrapper) {
-                NativeBridge.logThrowable(name, wrapper.getCause() != null ? wrapper.getCause() : wrapper);
+                Throwable cause = wrapper.getCause() != null ? wrapper.getCause() : wrapper;
+                NativeBridge.logThrowable(name, cause);
+                return cause;
             }
             catch (Throwable other) {
                 NativeBridge.logThrowable(name, other);
+                return other;
             }
-            return;
         }
         NativeBridge.sce("MISSING void " + name + "()");
+        return new NoSuchMethodException(name);
     }
 
     private static void logThrowable(String context, Throwable error) {

@@ -99,6 +99,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Predicate;
 
 public class Vape {
+    private static final long FRAMES_TIMEOUT_SECONDS = 60L;
     private static int opaqueState; // obfuscation opaque-predicate counter (get=getOpaqueState(), set=setOpaqueState(int)); do not treat as meaningful state
     public static Vape INSTANCE;
     public static boolean mappingsLoaded;
@@ -701,65 +702,48 @@ public class Vape {
         loadTimer = new TimerUtil();
     }
 
-    /*
-     * Enabled aggressive block sorting
-     * Enabled unnecessary exception pruning
-     * Enabled aggressive exception aggregation
-     */
     private void initPrimaryMappingTasks() {
-        int opaqueSeed = Vape.opaquePredicate();
         this.primaryMappingTaskSet = new PrimaryMappingTaskSet();
+        FutureTask<Void> frames = new FutureTask<Void>(() -> {
+            ClientSettings.initializeFrames();
+            return null;
+        });
         if (NativeBridge.isBadlion189Runtime()) {
-            FutureTask<Void> initializationTask = new FutureTask<Void>(() -> {
-                ClientSettings.initializeFrames();
-                return null;
-            });
-            Minecraft.v(initializationTask);
-            try {
-                initializationTask.get(30L, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                initializationTask.cancel(false);
-                throw new CompletionException(interrupted);
-            }
-            catch (ExecutionException execution) {
-                Throwable cause = execution.getCause();
-                throw new CompletionException(
-                        cause == null ? execution : cause);
-            }
-            catch (TimeoutException timeout) {
-                initializationTask.cancel(false);
-                throw new CompletionException(timeout);
-            }
+            Minecraft.v(frames);
+            Vape.awaitFrames(frames);
             return;
         }
         this.primaryMappingTaskSet.L();
         this.primaryMappingTaskSet.d();
-        int opaqueBranch = opaqueSeed;
-        EventRenderWorldPassExecutorDrain.EXECUTOR.execute(ClientSettings::initializeFrames);
-        try {
-            while (!ClientSettings.framesInitialized) {
-                try {
-                    Thread.sleep(10L);
-                    if (opaqueBranch != 0) return;
-                }
-                catch (InterruptedException interrupted) {
-                    Vape.logThrowable(interrupted);
-                    if (opaqueBranch == 0) continue;
-                    break;
-                }
-            }
-        }
-        catch (CompletionException completionException) {
-            try {
-                throw Vape.rethrow(completionException);
-            }
-            catch (CompletionException retriedCompletionException) {
-                throw Vape.rethrow(retriedCompletionException);
-            }
-        }
+        EventRenderWorldPassExecutorDrain.EXECUTOR.execute(frames);
+        Vape.awaitFrames(frames);
         this.primaryMappingTaskSet.C();
+    }
+
+    /**
+     * Waits for the render thread to build the interface. The game drains the
+     * queue every frame, also on the title screen, so a task that has not
+     * finished in this time never will.
+     */
+    private static void awaitFrames(FutureTask<Void> frames) {
+        try {
+            frames.get(FRAMES_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        }
+        catch (ExecutionException failure) {
+            Throwable cause = failure.getCause();
+            throw new IllegalStateException(
+                    "the interface could not be built (" + cause + ")", cause);
+        }
+        catch (TimeoutException timeout) {
+            frames.cancel(false);
+            throw new IllegalStateException("the game did not build the interface within "
+                    + FRAMES_TIMEOUT_SECONDS + " seconds", timeout);
+        }
+        catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            frames.cancel(false);
+            throw new IllegalStateException("startup was interrupted", interrupted);
+        }
     }
 
     public OnlineFriendManager getOnlineFriendManager() {

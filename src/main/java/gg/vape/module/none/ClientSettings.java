@@ -140,7 +140,6 @@ extends Mod {
     private static final List<FrameStackManager> allStacks;
     private static HashSet<Frame> positionedFrames;
     public static FrameStackManager sessionSpoofStack;
-    public static boolean framesInitialized;
     public static final ThreadBoundExecutor UI_EXECUTOR;
     public static FrameStackManager inventoryCleanerStack;
     public final ModeOption noSearchBarMode;
@@ -695,7 +694,6 @@ extends Mod {
         frameSnapshot = ImmutableList.copyOf(allFrames);
         ClientSettings.refreshModuleCategoryHeaders();
         VisibleModuleListFrame.e();
-        framesInitialized = true;
     }
 
     @EventHandler

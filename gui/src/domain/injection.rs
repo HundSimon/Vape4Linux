@@ -10,6 +10,8 @@ pub const ATTACH_FAILED_MARKER: &str = "ATTACH_BOOTSTRAP_FAILED";
 pub const WORLD_REQUIRED_MARKER: &str = "WORLD_REQUIRED";
 pub const WORLD_REQUIRED_REASON: &str =
     "Join a world or server first, then inject again. No game restart is needed.";
+/// Precedes the reason when the payload was loaded but could not start.
+pub const STARTUP_FAILED_MARKER: &str = "STARTUP_FAILED: ";
 pub const THREAD_TIMEOUT_MARKER: &str = "Minecraft client/render thread was not found";
 
 /// How the agent is loaded into the target JVM.
