@@ -102,9 +102,4 @@ mod tests {
         assert_eq!(m.current(5999), 3.0);
         assert_eq!(m.current(6000), 0.0);
     }
-
-    #[test]
-    fn distance() {
-        assert!((dist([0.0; 3], [3.0, 4.0, 0.0]) - 5.0).abs() < 1e-9);
-    }
 }

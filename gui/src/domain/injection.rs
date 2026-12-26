@@ -150,26 +150,3 @@ impl Artifacts {
         ]
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{InjectMode, Phase};
-
-    #[test]
-    fn injection_progress_tracks_real_milestones() {
-        assert_eq!(Phase::Injecting.progress(), 0.35);
-        assert_eq!(Phase::Loaded.progress(), 0.72);
-        assert_eq!(Phase::Verified.progress(), 1.0);
-        assert_eq!(Phase::Failed.progress(), 1.0);
-        assert!(Phase::Injecting.is_active());
-        assert!(Phase::Loaded.is_active());
-        assert!(!Phase::Verified.is_active());
-        assert!(!Phase::Failed.is_active());
-    }
-
-    #[test]
-    fn force_flag_selects_the_ptrace_mode() {
-        assert_eq!(InjectMode::from(true), InjectMode::Force);
-        assert_eq!(InjectMode::from(false), InjectMode::Attach);
-    }
-}

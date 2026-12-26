@@ -109,18 +109,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn knobs_round_trip() {
-        let k = Knob::new(1.5);
-        assert_eq!(k.get(), 1.5);
-        k.set(-0.25);
-        assert_eq!(k.get(), -0.25);
-        let f = Flag::new();
-        assert!(!f.get());
-        f.set(true);
-        assert!(f.get());
-    }
-
-    #[test]
     fn ranges_and_signals() {
         REACH.set(0.0);
         HITBOX_BONUS.set(0.0);

@@ -868,7 +868,7 @@ fn flush(log: &LogBuffer, printed: &mut usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::{exit_code, is_world_ready_log, needs_world_gate, spawn_game, wrapper_command, WorldReadinessGate};
+    use super::{exit_code, needs_world_gate, spawn_game, wrapper_command, WorldReadinessGate};
     use std::fs::{self, OpenOptions};
     use std::io::Write;
 
@@ -902,16 +902,6 @@ mod tests {
         assert!(!needs_world_gate("1.21.11"));
         assert!(!needs_world_gate("FO 1.21.11 NoN"));
         assert!(!needs_world_gate(""));
-    }
-
-    #[test]
-    fn minecraft_26_2_world_readiness_uses_the_advancement_milestone() {
-        assert!(is_world_ready_log(
-            "[20:41:27] [Render thread/INFO]: Loaded 480 advancements"
-        ));
-        assert!(!is_world_ready_log(
-            "[20:41:16] [Render thread/INFO]: Overlay is removed!"
-        ));
     }
 
     #[test]

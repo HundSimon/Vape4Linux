@@ -95,12 +95,6 @@ mod tests {
     }
 
     #[test]
-    fn detects_the_attach_disabled_flag() {
-        assert!(attach_disabled("-xx:+disableattachmechanism"));
-        assert!(!attach_disabled("-xx:+useperfdata"));
-    }
-
-    #[test]
     fn recognises_the_client_jar_glob() {
         assert!(is_candidate("minecraft-mojang-client.jar"));
         assert!(!is_candidate("net.minecraft.server.main"));

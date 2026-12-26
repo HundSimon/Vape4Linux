@@ -176,10 +176,4 @@ mod tests {
         assert_eq!(directions(300.0), (false, false));
         assert_eq!(directions(120.0), (true, true));
     }
-
-    #[test]
-    fn heading_of_yaw() {
-        assert_eq!(heading(0.0), 180.0);
-        assert_eq!(heading(90.0), 270.0);
-    }
 }

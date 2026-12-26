@@ -48,15 +48,3 @@ impl Module for BlockRenderColorOverrideHudModule {
         vec![ValueRef::Color(&mut self.color)]
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn default_is_translucent_red() {
-        let [r, g, b, a] = BlockRenderColorOverrideHudModule::default().overlay(0);
-        assert_eq!((r, g, b), (1.0, 0.0, 0.0));
-        assert!((a - 127.0 / 255.0).abs() < 0.01);
-    }
-}

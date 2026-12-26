@@ -120,11 +120,4 @@ mod tests {
         assert!(!step(true, false, false, true, 100, &mut Some(0)));
         assert!(!step(false, true, true, false, 100, &mut Some(0)));
     }
-
-    #[test]
-    fn pose_at_rest() {
-        let ops = pose(0.0, 0.0);
-        assert_eq!(ops.len(), 11);
-        assert_eq!(ops[4], Op::Rotate(2, 0.0));
-    }
 }

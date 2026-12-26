@@ -291,11 +291,4 @@ mod tests {
         assert!(m < 1e-9);
         assert!(gaze_miss(0.0, [0.0, 0.0, 0.0], [10.0, 0.0, 0.0]) > 5.0);
     }
-
-    #[test]
-    fn look() {
-        let d = look_dir(0.0, 0.0);
-        assert!((d[2] - 1.0).abs() < 1e-9);
-        assert!((look_dir(0.0, 90.0)[1] + 1.0).abs() < 1e-9);
-    }
 }

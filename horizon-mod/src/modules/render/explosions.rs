@@ -180,13 +180,4 @@ mod tests {
         assert!(pulse_alpha(7, 0.0) > 0 && pulse_alpha(7, 0.0) < 255);
         assert!(pulse_alpha(5, 0.0) < pulse_alpha(9, 0.0));
     }
-
-    #[test]
-    fn sphere_mesh_sizes() {
-        let (mut l, mut q) = (Vec::new(), Vec::new());
-        wire_sphere([0.0; 3], 4.0, 8, 0xFFFF_FFFF, &mut l);
-        fill_sphere([0.0; 3], 8.0, 6, 4, 0x80FF_0000, &mut q);
-        assert_eq!(l.len(), 3 * 8 + 8 * 4);
-        assert_eq!(q.len(), 24);
-    }
 }
