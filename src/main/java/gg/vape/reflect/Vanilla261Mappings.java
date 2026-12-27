@@ -10,6 +10,7 @@ package gg.vape.reflect;
 public final class Vanilla261Mappings {
     private static final String VERSION_ID = "26.1";
     private static final int PROTOCOL_VERSION = 775;
+    private static final int JAVA_VERSION = 25;
 
     private Vanilla261Mappings() {
     }
@@ -22,6 +23,6 @@ public final class Vanilla261Mappings {
 
     public static boolean isRuntimePresent(ClassLoader... preferredLoaders) {
         return Vanilla262Mappings.isReleaseFamilyPresent(
-                VERSION_ID, PROTOCOL_VERSION, preferredLoaders);
+                VERSION_ID, PROTOCOL_VERSION, JAVA_VERSION, preferredLoaders);
     }
 }

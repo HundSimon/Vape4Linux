@@ -141,6 +141,8 @@ extends ClassNameRemapTable {
         this.Q("net/minecraft/client/gui/inventory/GuiContainerCreative", "net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen");
         this.Q("net/minecraft/creativetab/CreativeTabs", "net/minecraft/world/item/CreativeModeTab");
         this.Q("net/minecraft/util/EnumFacing", "net/minecraft/core/Direction");
+        this.Q("net/minecraft/util/Direction$Axis", "net/minecraft/core/Direction$Axis");
+        this.Q("net/minecraft/util/Direction$AxisDirection", "net/minecraft/core/Direction$AxisDirection");
         this.Q("net/minecraft/world/EnumSkyBlock", "net/minecraft/world/level/LightLayer");
         this.Q("net/minecraft/client/shader/ShaderManager", "net/minecraft/client/renderer/EffectInstance");
         this.Q("net/minecraft/block/BlockBed", "net/minecraft/world/level/block/BedBlock");
@@ -184,6 +186,7 @@ extends ClassNameRemapTable {
         this.Q("net/minecraft/util/EnumHand", "net/minecraft/world/InteractionHand");
         this.Q("net/minecraft/inventory/ClickType", "net/minecraft/world/inventory/ClickType");
         this.Q("net/minecraft/util/EnumActionResult", "net/minecraft/world/InteractionResult");
+        this.Q("net/minecraft/util/ActionResult", "net/minecraft/world/InteractionResultHolder");
         this.Q("net/minecraft/inventory/EntityEquipmentSlot", "net/minecraft/world/entity/EquipmentSlot");
         this.Q("net/minecraft/item/ItemSplashPotion", "net/minecraft/world/item/SplashPotionItem");
         this.Q("net/minecraft/tileentity/TileEntityShulkerBox", "net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity");
@@ -352,9 +355,9 @@ extends ClassNameRemapTable {
         this.Q("net/minecraft/entity/projectile/DamagingProjectileEntity", "net/minecraft/world/entity/projectile/AbstractHurtingProjectile");
         this.Q("net/minecraft/client/renderer/block/model/ItemTransforms$TransformType", "net/minecraft/world/item/ItemDisplayContext");
         this.Q("net/minecraft/network/chat/TextComponent", "net/minecraft/network/chat/contents/PlainTextContents$LiteralContents");
-        this.Q("net/minecraft/client/renderer/GlStateManager$TextureState", "com/mojang/blaze3d/platform/GlStateManager$l");
-        this.Q("net/minecraft/client/renderer/GlStateManager$BooleanState", "com/mojang/blaze3d/platform/GlStateManager$b");
-        this.Q("net/minecraft/client/renderer/GlStateManager$BlendState", "com/mojang/blaze3d/platform/GlStateManager$a");
+        this.Q("net/minecraft/client/renderer/GlStateManager$TextureState", "com/mojang/blaze3d/platform/GlStateManager$TextureState");
+        this.Q("net/minecraft/client/renderer/GlStateManager$BooleanState", "com/mojang/blaze3d/platform/GlStateManager$BooleanState");
+        this.Q("net/minecraft/client/renderer/GlStateManager$BlendState", "com/mojang/blaze3d/platform/GlStateManager$BlendState");
         this.Q("net/minecraft/fluid/FluidState", "net/minecraft/world/level/material/FluidState");
         this.Q("net/minecraft/fluid/Fluid", "net/minecraft/world/level/material/Fluid");
         this.Q("net/minecraft/util/concurrent/ThreadTaskExecutor", "net/minecraft/util/thread/BlockableEventLoop");

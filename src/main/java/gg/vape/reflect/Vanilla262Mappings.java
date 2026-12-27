@@ -58,19 +58,22 @@ public final class Vanilla262Mappings {
         return isRuntimePresent(version -> versionId.equals(getString(version, "id"))
                 && versionId.equals(getString(version, "name"))
                 && getInteger(version, "world_version") == worldVersion
-                && getInteger(version, "protocol_version") == protocolVersion,
+                && getInteger(version, "protocol_version") == protocolVersion
+                && getInteger(version, "java_version") == 25,
                 preferredLoaders);
     }
 
     /** Matches a release and its patch releases, e.g. 26.1 and 26.1.2. */
     static boolean isReleaseFamilyPresent(String versionId, int protocolVersion,
+                                          int javaVersion,
                                           ClassLoader... preferredLoaders) {
         return isRuntimePresent(version -> {
             String id = getString(version, "id");
             return id != null
                     && (id.equals(versionId) || id.startsWith(versionId + "."))
                     && id.equals(getString(version, "name"))
-                    && getInteger(version, "protocol_version") == protocolVersion;
+                    && getInteger(version, "protocol_version") == protocolVersion
+                    && getInteger(version, "java_version") == javaVersion;
         }, preferredLoaders);
     }
 
@@ -140,8 +143,7 @@ public final class Vanilla262Mappings {
                 return false;
             }
             JsonObject version = element.getAsJsonObject();
-            return versionMatcher.test(version)
-                    && getInteger(version, "java_version") == 25;
+            return versionMatcher.test(version);
         }
         catch (Exception ignored) {
             return false;

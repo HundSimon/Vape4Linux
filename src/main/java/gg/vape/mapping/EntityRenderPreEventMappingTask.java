@@ -32,6 +32,10 @@ extends JavassistMappingTask {
         this.H(mappingMethod2, injectionParameterSpecArray);
         this.k(mappingMethod2, mappingMethod, EventRenderPlayerPreCallback.class.getName() + "#call", true, false, injectionParameterSpecArray);
         this.k(mappingMethod2, mappingMethod, EventRenderPlayerPostCallback.class.getName() + "#call", false, false, injectionParameterSpecArray);
+        if (ForgeVersion.MC_1_21_4.v()) {
+            // No render states yet: EntityRenderStateMappingTask fires the entity event.
+            return;
+        }
         InjectionParameterSpec[] injectionParameterSpecArray2 = new InjectionParameterSpec[]{new InjectionParameterSpec(1, Object.class)};
         if (ForgeVersion.MC_1_21_6.d()) {
             injectionParameterSpecArray2 = new InjectionParameterSpec[]{new InjectionParameterSpec(1, Object.class), new InjectionParameterSpec(6, Object.class), new InjectionParameterSpec(5, Float.TYPE), new InjectionParameterSpec(9, Object.class), new InjectionParameterSpec(7, Object.class), new InjectionParameterSpec(8, Integer.TYPE)};

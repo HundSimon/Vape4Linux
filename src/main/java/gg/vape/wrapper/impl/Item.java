@@ -104,7 +104,7 @@ extends Wrapper {
     }
 
     public int I(ItemStack itemStack, EntityLivingBase entityLivingBase) {
-        if (ForgeVersion.MC_1_21_4.d()) {
+        if (ForgeVersion.MC_1_21_0.d()) {
             return Item.vapeInstance.getMappings().CF.c(this.I, itemStack.getObject(), entityLivingBase.getObject());
         }
         return MItem.Q(Item.vapeInstance.getMappings().CF, this.I, itemStack.getObject());

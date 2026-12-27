@@ -252,7 +252,7 @@ extends Mapping {
             Class<Integer> clazz15 = Integer.TYPE;
             String string13 = "getMaxItemUseDuration";
             MItem mItem13 = this;
-            this.e = ((MappingMethodBuilder)this.methodBuilder(string13, clazz15, classArray11).setNameForVersion(ForgeVersion.MC_1_16_5.n(), "getUseDuration")).setParameterTypesForVersion(ForgeVersion.MC_1_21_4.n(), MappedClasses.VK, MappedClasses.zm).buildMethod();
+            this.e = ((MappingMethodBuilder)this.methodBuilder(string13, clazz15, classArray11).setNameForVersion(ForgeVersion.MC_1_16_5.n(), "getUseDuration")).setParameterTypesForVersion(ForgeVersion.MC_1_21_0.n(), MappedClasses.VK, MappedClasses.zm).buildMethod();
             if (GuiComponent.getLegacyComponentState() == null) {
                 MItemStack.E(++n2);
             }
@@ -460,7 +460,7 @@ extends Mapping {
         Class<Integer> clazz41 = Integer.TYPE;
         String string37 = "getMaxItemUseDuration";
         MItem mItem37 = this;
-        this.e = ((MappingMethodBuilder)this.methodBuilder(string37, clazz41, classArray29).setNameForVersion(ForgeVersion.MC_1_16_5.n(), "getUseDuration")).setParameterTypesForVersion(ForgeVersion.MC_1_21_4.n(), MappedClasses.VK, MappedClasses.zm).buildMethod();
+        this.e = ((MappingMethodBuilder)this.methodBuilder(string37, clazz41, classArray29).setNameForVersion(ForgeVersion.MC_1_16_5.n(), "getUseDuration")).setParameterTypesForVersion(ForgeVersion.MC_1_21_0.n(), MappedClasses.VK, MappedClasses.zm).buildMethod();
         if (GuiComponent.getLegacyComponentState() == null) {
             MItemStack.E(++n2);
         }

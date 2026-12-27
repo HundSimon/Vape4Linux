@@ -12,6 +12,7 @@ extends Mapping {
     public MappingMethod p;
     public MappingMethod z;
     public MappingMethod w;
+    public MappingMethod renderNameTag;
 
     private Object e(Object object, Object object2) {
         return this.w.invokeObject(object, object2);
@@ -65,6 +66,9 @@ extends Mapping {
                 String string = "render";
                 MRender mRender = this;
                 this.p = mRender.Y(string, bl, clazz, classArray);
+            }
+            if (ForgeVersion.MC_1_21_0.d() && ForgeVersion.MC_1_21_4.v()) {
+                this.renderNameTag = this.Y("renderNameTag", false, Void.TYPE, MappedClasses.zc, MappedClasses.Yr, MappedClasses.DQ, MappedClasses.ZK, Integer.TYPE, Float.TYPE);
             }
         } else {
             Class[] classArray = new Class[]{MappedClasses.zc, Double.TYPE, Double.TYPE, Double.TYPE, Float.TYPE, Float.TYPE};

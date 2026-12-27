@@ -8,6 +8,7 @@ import gg.vape.reflect.Fabric263Mappings;
 import gg.vape.reflect.Type;
 import gg.vape.reflect.Vanilla1122Mappings;
 import gg.vape.reflect.Vanilla1206Mappings;
+import gg.vape.reflect.Vanilla1211Mappings;
 import gg.vape.reflect.Vanilla12111Mappings;
 import gg.vape.reflect.Vanilla1710Mappings;
 import gg.vape.reflect.Vanilla189Mappings;
@@ -710,6 +711,7 @@ public class NativeBridge {
                 || Vanilla189Mappings.isRuntimePresent(preferredLoaders);
         boolean vanilla1122 = Vanilla1122Mappings.isRuntimePresent(preferredLoaders);
         boolean vanilla1206 = Vanilla1206Mappings.isRuntimePresent(preferredLoaders);
+        boolean vanilla1211 = Vanilla1211Mappings.isRuntimePresent(preferredLoaders);
         boolean vanilla12111 = Vanilla12111Mappings.isRuntimePresent(preferredLoaders);
         boolean fabric12111 = Fabric12111Mappings.isRuntimePresent(preferredLoaders);
         boolean vanilla261 = Vanilla261Mappings.isRuntimePresent(preferredLoaders);
@@ -720,6 +722,7 @@ public class NativeBridge {
         int matchingVersions = (vanilla1710 ? 1 : 0)
                 + (vanilla189 ? 1 : 0) + (vanilla1122 ? 1 : 0)
                 + (vanilla1206 ? 1 : 0)
+                + (vanilla1211 ? 1 : 0)
                 + (vanilla12111 || fabric12111 ? 1 : 0)
                 + (vanilla261 ? 1 : 0)
                 + (vanilla262 || fabric262 ? 1 : 0)
@@ -737,6 +740,8 @@ public class NativeBridge {
                 detectedVersion = 23;
             } else if (vanilla1206) {
                 detectedVersion = 50;
+            } else if (vanilla1211) {
+                detectedVersion = 51;
             } else if (vanilla12111 || fabric12111) {
                 detectedVersion = 61;
             } else if (vanilla261) {

@@ -212,7 +212,9 @@ extends Wrapper {
     }
 
     public static void Y(int n, int n2) {
-        if (ForgeVersion.MC_1_21_6.d()) {
+        // Before 1.21.6 Minecraft's _blendFunc skips the GL call when only the alpha factors differ,
+        // which leaves GUI pixels with their own alpha in the framebuffer and shows them as black.
+        if (ForgeVersion.MC_1_21_0.d()) {
             GlStateManager.tryBlendFuncSeparate(n, n2, n, n2);
             return;
         }

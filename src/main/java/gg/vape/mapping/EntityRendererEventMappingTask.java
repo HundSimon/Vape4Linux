@@ -95,7 +95,8 @@ extends JavassistMappingTask {
     private void i() {
         MappingMethod mappingMethod = Vape.INSTANCE.getMappings().RY.J;
         EventInjectionSpec eventInjectionSpec = new EventInjectionSpec(mappingMethod, EventPostRenderTick.class);
-        eventInjectionSpec.setConstructorArguments("$1");
+        // From 1.21 the first argument is a DeltaTracker, not the partial ticks.
+        eventInjectionSpec.setConstructorArguments(ForgeVersion.MC_1_21_0.d() ? "" : "$1");
         eventInjectionSpec.setCancelableReturnGuard(false);
         eventInjectionSpec.setInsertBefore(false);
         this.registerEventInjection(eventInjectionSpec);

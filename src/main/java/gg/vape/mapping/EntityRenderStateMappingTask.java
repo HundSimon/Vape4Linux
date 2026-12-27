@@ -20,7 +20,12 @@ extends JavassistMappingTask {
                 this.k(mappingMethod2, EventEntityRenderState.class, "$1, $2");
                 return;
             }
+            if (ForgeVersion.MC_1_21_4.d()) {
+                return;
+            }
             if (ForgeVersion.MC_1_21_0.d()) {
+                // This method also draws leashes since 1.21, so cancelling may only drop the name tag.
+                this.hookNameTag(mappingMethod, Vape.INSTANCE.getMappings().qe.renderNameTag, EventPreRenderEntityCallback.class, "$1, $4");
                 return;
             }
             if (ForgeVersion.MC_1_16_5.d()) {

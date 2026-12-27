@@ -465,6 +465,20 @@ implements MappingTask {
         }
     }
 
+    public void hookNameTag(MappingMethod renderMethod, MappingMethod nameTagMethod, Class callbackClass, String arguments) {
+        try {
+            JavassistMappingTask.p(callbackClass);
+            CtBehavior ctBehavior = this.F(renderMethod);
+            ctBehavior.getDeclaringClass().defrost();
+            ctBehavior.addLocalVariable("v_hideNameTag", CtClass.booleanType);
+            ctBehavior.insertBefore("{ v_hideNameTag = new " + callbackClass.getName() + "(" + arguments + ").fire(); }");
+            ctBehavior.instrument(new MethodCallReplacementExprEditor(this, nameTagMethod, "{ if (!v_hideNameTag) { $proceed($$); } }"));
+        }
+        catch (Exception exception) {
+            Vape.logThrowable(exception);
+        }
+    }
+
     public CtClass i(Class clazz) throws NotFoundException {
         return e.get(clazz.getName());
     }
