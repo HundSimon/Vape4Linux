@@ -1194,6 +1194,7 @@ public class MappedClasses {
             Vt = MappedClasses.m("net/minecraft/world/level/chunk/ChunkSource");
             YK = MappedClasses.m("net/minecraft/client/renderer/block/model/ItemTransforms$TransformType");
             ZL = MappedClasses.m("net/minecraft/client/renderer/RenderBuffers");
+            qc = MappedClasses.m("it/unimi/dsi/fastutil/ints/IntArrayList");
         } else {
             YC = MappedClasses.m("net/minecraft/network/play/server/S32PacketConfirmTransaction");
             zy = MappedClasses.m("net/minecraft/network/play/client/C0FPacketConfirmTransaction");
@@ -1239,6 +1240,7 @@ public class MappedClasses {
             VX = MappedClasses.m("net/minecraft/world/item/enchantment/ItemEnchantments");
             OBJECT_TO_INT_MAP_ENTRY = MappedClasses.m("it/unimi/dsi/fastutil/objects/Object2IntMap$Entry");
             un = MappedClasses.m("net/minecraft/client/KeyboardHandler");
+            ue = MappedClasses.m("net/minecraft/network/protocol/BundlePacket");
             if (ForgeVersion.MC_1_21_6.v()) {
                 Fv = MappedClasses.m("net/minecraft/client/renderer/ShaderInstance");
             }
@@ -1252,6 +1254,9 @@ public class MappedClasses {
             Fx = MappedClasses.m("com/mojang/blaze3d/vertex/ByteBufferBuilder");
             Dv = MappedClasses.m("com/mojang/blaze3d/vertex/ByteBufferBuilder$Result");
             V2 = MappedClasses.m("net/minecraft/world/item/enchantment/Enchantments");
+            zx = MappedClasses.m("net/minecraft/world/item/MaceItem");
+            a = MappedClasses.m("net/minecraft/core/registries/Registries");
+            Fd = MappedClasses.m("net/minecraft/core/RegistryAccess");
         }
         if (ForgeVersion.MC_1_21_11.d()) {
             Dr = MappedClasses.m("net/minecraft/world/item/component/AttackRange");
@@ -1273,7 +1278,6 @@ public class MappedClasses {
             if (ForgeVersion.MC_1_21_6.v()) {
                 DH = MappedClasses.m("net/minecraft/client/renderer/FogParameters");
             }
-            V2 = MappedClasses.m("net/minecraft/world/item/enchantment/Enchantments");
             Vj = MappedClasses.m("net/minecraft/server/level/ServerPlayer");
             Dp = MappedClasses.m("net/minecraft/world/item/component/ItemAttributeModifiers");
             zP = MappedClasses.m("net/minecraft/world/item/component/ItemAttributeModifiers$Entry");
@@ -1284,20 +1288,16 @@ public class MappedClasses {
             V9 = MappedClasses.m("net/minecraft/core/HolderSet$ListBacked");
             zo = MappedClasses.m("net/minecraft/core/HolderSet$Named");
             ZY = MappedClasses.m("net/minecraft/tags/ItemTags");
-            qc = MappedClasses.m("it/unimi/dsi/fastutil/ints/IntArrayList");
             foodPropertiesClass = MappedClasses.m("net/minecraft/world/food/FoodProperties");
             foodsClass = MappedClasses.m("net/minecraft/world/food/Foods");
             if (ForgeVersion.MC_1_21_6.v()) {
                 DG = MappedClasses.m("net/minecraft/client/renderer/CoreShaders");
             }
-            zx = MappedClasses.m("net/minecraft/world/item/MaceItem");
             DM = MappedClasses.m("net/minecraft/world/level/block/PowderSnowBlock");
             ZS = MappedClasses.m("net/minecraft/world/level/ClipContext");
             lN = MappedClasses.m("net/minecraft/world/level/ClipContext$Block");
             Y9 = MappedClasses.m("net/minecraft/world/level/ClipContext$Fluid");
             VS = MappedClasses.m("net/minecraft/world/level/LevelHeightAccessor");
-            a = MappedClasses.m("net/minecraft/core/registries/Registries");
-            Fd = MappedClasses.m("net/minecraft/core/RegistryAccess");
             Dg = MappedClasses.m("net/minecraft/network/protocol/game/ServerboundUseItemPacket");
             YV = MappedClasses.m("net/minecraft/world/entity/TraceableEntity");
             lD = MappedClasses.m("net/minecraft/world/level/entity/EntityAccess");
@@ -1306,7 +1306,6 @@ public class MappedClasses {
             Fs = MappedClasses.m("net/minecraft/world/level/block/entity/LidBlockEntity");
             VN = MappedClasses.m("net/minecraft/world/scores/ReadOnlyScoreInfo");
             DB = MappedClasses.m("net/minecraft/client/gui/GuiGraphics");
-            ue = MappedClasses.m("net/minecraft/network/protocol/BundlePacket");
             ly = MappedClasses.m("net/minecraft/network/protocol/game/ClientboundEntityPositionSyncPacket");
             lY = MappedClasses.m("net/minecraft/util/profiling/metrics/profiling/MetricsRecorder");
         }

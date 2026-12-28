@@ -12,6 +12,7 @@ extends Mapping {
     public MappingField s;
     public MappingMethod g;
     public MappingMethod A;
+    private MappingMethod setRotation;
     public MappingField a;
     public MappingField V;
     public MappingField f;
@@ -36,6 +37,10 @@ extends Mapping {
 
     public static void P(MActiveRenderInfo mActiveRenderInfo, Object object, Object object2) {
         mActiveRenderInfo.W(object, object2);
+    }
+
+    public void setRotation(Object camera, float yaw, float pitch) {
+        this.setRotation.invokeVoid(camera, yaw, pitch);
     }
 
     private float G(Object object) {
@@ -117,6 +122,9 @@ extends Mapping {
                 MActiveRenderInfo mActiveRenderInfo7 = this;
                 this.s = this.J(string7, bl7, clazz7);
             }
+        }
+        if (ForgeVersion.MC_1_16_5.d() && ForgeVersion.MC_1_21_11.v()) {
+            this.setRotation = this.Y("setRotation", true, Void.TYPE, new Class[]{Float.TYPE, Float.TYPE});
         }
         if (ForgeVersion.MC_1_7_10.L()) {
             Class[] classArray = new Class[]{MappedClasses.YU, MappedClasses.zm, Float.TYPE};

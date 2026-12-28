@@ -321,7 +321,19 @@ implements InventoryActionModule {
             if (inInventoryScreen && !this.inventoryOpen) {
                 this.inventoryOpen = true;
             }
-            this.queueClick(localPlayer.F$src$Lgg_vape_wrapper_impl_Container_$152y6lm().getWindowId(), totemSlot, 40, 2);
+            int windowId = localPlayer.F$src$Lgg_vape_wrapper_impl_Container_$152y6lm().getWindowId();
+            if (ForgeVersion.MC_1_16_5.d()) {
+                this.queueClick(windowId, totemSlot, 40, 2);
+            } else {
+                // ClickType.SWAP button 40 (offhand) was added in Minecraft 1.16.
+                // Fall back to PICKUP clicks on 1.12.2.
+                boolean offhandOccupied = itemStack.isNotNull() && itemStack.getItem().isNotNull();
+                this.queueClick(windowId, totemSlot, 0, 0);
+                this.queueClick(windowId, 45, 0, 0);
+                if (offhandOccupied) {
+                    this.queueClick(windowId, totemSlot, 0, 0);
+                }
+            }
             this.resetClickTimer();
         }
         if (this.inventoryOpen && this.clickQueue.isEmpty()) {

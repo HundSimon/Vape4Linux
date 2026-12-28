@@ -13,6 +13,10 @@ extends Wrapper {
         MActiveRenderInfo.P(ActiveRenderInfo.vapeInstance.getMappings().hi, this.I, vec3.getObject());
     }
 
+    public void setRotation(float yaw, float pitch) {
+        ActiveRenderInfo.vapeInstance.getMappings().hi.setRotation(this.I, yaw, pitch);
+    }
+
     public Quaternion G() {
         return new Quaternion(MActiveRenderInfo.d(ActiveRenderInfo.vapeInstance.getMappings().hi, this.I));
     }

@@ -110,10 +110,11 @@ extends Mod {
         this.verticalSpeed = NumberValue.create(this, "Vertical Speed", "#.#", "", 1.0, 3.0, 5.0, 0.1, "Vertical speed multiplier");
         this.spawnFakePlayer.addDependentValues(this.moveFakePlayer);
         this.addValue(this.horizontalSpeed, this.verticalSpeed);
-        this.U(this.allowInteracting, ForgeVersion.MC_1_21_11.b());
+        // Only the legacy controller honours this one.
+        this.U(this.allowInteracting, ForgeVersion.MC_1_16_5.b());
         this.addValue(this.spawnFakePlayer, this.moveFakePlayer);
         this.rotationClaim.setPriority(this, 100);
-        this.controller = ForgeVersion.MC_1_21_11.d() ? new FreecamModernController(this) : new FreecamLegacyController(this);
+        this.controller = ForgeVersion.MC_1_16_5.d() ? new FreecamModernController(this) : new FreecamLegacyController(this);
     }
 
     public void completeDisable() {

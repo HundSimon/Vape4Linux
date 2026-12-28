@@ -133,7 +133,7 @@ public class EnchantmentUtil {
     }
 
     public static Optional<Holder> K(String string) {
-        if (!ForgeVersion.MC_1_21_4.d()) {
+        if (!ForgeVersion.MC_1_21_0.d()) {
             return Optional.empty();
         }
         WorldClient worldClient = Minecraft.theWorld();

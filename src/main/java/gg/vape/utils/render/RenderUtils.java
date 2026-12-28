@@ -215,12 +215,15 @@ public final class RenderUtils {
     }
 
     public static void T() {
+        if (GuiRenderPrimitives.d()) {
+            BufferedGuiRenderPrimitives.scissorRect = P.empty() ? null : P.pop();
+            return;
+        }
         if (!P.empty()) {
             GlScissorRect glScissorRect = P.pop();
             OpenGlBackendHolder.backend.setScissor(glScissorRect.x, glScissorRect.y, glScissorRect.width, glScissorRect.height);
         } else {
             OpenGlBackendHolder.backend.setScissor(A, r, z, y);
-            BufferedGuiRenderPrimitives.scissorRect = null;
             OpenGlBackendHolder.backend.disableCapability(3089);
         }
     }
@@ -292,7 +295,19 @@ public final class RenderUtils {
         int n2 = 0;
         int n3 = 0;
         int n4 = 0;
-        if (GL11.glIsEnabled((int)3089)) {
+        boolean buffered = GuiRenderPrimitives.d();
+        if (buffered) {
+            // The game or another mod may leave GL clipping on, so nest only inside Vape's own clip.
+            GlScissorRect outer = BufferedGuiRenderPrimitives.scissorRect;
+            P.push(outer);
+            if (outer != null) {
+                bl = true;
+                n = outer.x;
+                n2 = outer.y;
+                n3 = outer.width;
+                n4 = outer.height;
+            }
+        } else if (GL11.glIsEnabled((int)3089)) {
             bl = true;
             g.clear();
             gg.vape.wrapper.impl.GL11.X(3088, g);
@@ -341,7 +356,20 @@ public final class RenderUtils {
                 n8 = Math.max(0, n8);
             }
         }
+        if (buffered) {
+            // Each batch carries its clip and applies it when drawn.
+            BufferedGuiRenderPrimitives.scissorRect = new GlScissorRect(n9, n10, n7, n8);
+            return;
+        }
         OpenGlBackendHolder.backend.setScissor(n9, n10, n7, n8);
+    }
+
+    /** Drops a clip left open by a component that failed while drawing. */
+    public static void resetClip() {
+        if (GuiRenderPrimitives.d()) {
+            P.clear();
+            BufferedGuiRenderPrimitives.scissorRect = null;
+        }
     }
 
     public static void A(double d, double d2, double d3, double d4) {

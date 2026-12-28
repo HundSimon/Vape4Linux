@@ -535,7 +535,7 @@ extends Mapping {
             MWorld mWorld65 = this;
             this.l = this.Y(string65, bl60, clazz79, classArray55);
         }
-        if (ForgeVersion.MC_1_21_4.d()) {
+        if (ForgeVersion.MC_1_21_0.d()) {
             Class clazz80 = MappedClasses.Fd;
             boolean bl61 = true;
             String string66 = "registryAccess";

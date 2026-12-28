@@ -11,7 +11,7 @@ extends Packet {
     }
 
     public int[] getDestroyedEntityIds() {
-        if (ForgeVersion.MC_1_21_4.d()) {
+        if (ForgeVersion.MC_1_17.d()) {
             SPacketDestroyEntities destroyPacket = new SPacketDestroyEntities(BacktrackPacketReplayState.vapeInstance.getMappingsMapperCompat().Rt.getEntityIdsContainer(this.I));
             return destroyPacket.getEntityIds();
         }

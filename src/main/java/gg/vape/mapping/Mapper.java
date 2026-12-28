@@ -1078,6 +1078,7 @@ public class Mapper {
                 this.bakedModel = new MChannel();
             }
             this.Cl = new MVoxelShapeBridge();
+            this.C7 = new MSPacketDestroyEntities();
         }
         if (ForgeVersion.MC_1_20_6.d()) {
             if (ForgeVersion.MC_1_21_10.v()) {
@@ -1106,6 +1107,7 @@ public class Mapper {
             this.itemEnchantments = new MPotionVersionRange();
             this.objectToIntMapEntry = new MObjectToIntMapEntry();
             this.CR = new MKeyboardHandler();
+            this.CS = new MEntityFX();
         } else {
             this.Cn = new MMaterial();
             this.enumCreatureAttributeBridge = new MEnumCreatureAttributeBridge();
@@ -1116,6 +1118,8 @@ public class Mapper {
                 this.renderStateBuilder = new MRenderStateBuilder();
             }
             this.z = new MEnchantments();
+            this.enchantmentRegistryKey = new MResourceKeyEnchantmentBridge();
+            this.qs = new MRegistryAccess();
         }
         if (ForgeVersion.MC_1_21_11.d()) {
             this.entityRayTraceBridge = new MEntityRayTraceBridge();
@@ -1136,17 +1140,13 @@ public class Mapper {
             this.C = new MItemCameraTransformLeafBridge();
             this.L = new MChestTypeHolder();
             this.G = new MMappedClassSlotNRegistration();
-            this.C7 = new MSPacketDestroyEntities();
             this.h0 = new MDamageSources();
             this.foods = new MFoods();
             this.foodProperties = new MFoodProperties();
             this.DV = new MBlockReader();
             this.qa = new MChestType();
             this.clipContextFluidMode = new MITooltipFlagBridge();
-            this.enchantmentRegistryKey = new MResourceKeyEnchantmentBridge();
-            this.qs = new MRegistryAccess();
             this.q9 = new MS08PacketPlayerPosLook();
-            this.CS = new MEntityFX();
             this.RH = new MNetworkPlayerInfo();
         }
         if (ForgeVersion.MC_1_21_6.d()) {

@@ -208,7 +208,7 @@ implements EventListener {
         coreModules[59] = new InventoryFill();
         coreModules[60] = new BedPlates();
         this.registerModules(Stream.of(coreModules));
-        ModRegistrationBuilder.create().setModule(new Explosions()).addVersionConstraint(ForgeVersion.MC_1_16_5.b()).registerWith(this);
+        ModRegistrationBuilder.create().setModule(new Explosions()).registerWith(this);
         Mod[] versionConstrainedModules = new Mod[2];
         versionConstrainedModules[0] = new Chams();
         XRay xRay = new XRay();
@@ -217,14 +217,15 @@ implements EventListener {
         versionConstrainedModules[1] = xRay;
         this.registerModules(Stream.of(versionConstrainedModules), ModManager::addMinecraft1165Constraint);
         GuiComponent[] preservedLegacyComponents = legacyComponentsSnapshot;
-        ModRegistrationBuilder.create().setModule(new Freecam()).addVersionConstraint(ForgeVersion.MC_1_16_5.b()).addVersionConstraint(ForgeVersion.MC_1_21_11.n()).registerWith(this);
-        this.registerModules(Stream.of(new InvWalk()), ModManager::addMinecraft189Constraint);
+        ModRegistrationBuilder.create().setModule(new Freecam()).registerWith(this);
+        this.registerModules(Stream.of(new InvWalk()));
         this.registerModules(Stream.of(new Backtrack()), ModManager::addBacktrackVersionConstraints);
         this.registerModules(Stream.of(new AutoFish(), new BedBreaker(), new AutoLadder(), new Clutch(), new FakeLag()), ModManager::addMinecraft1710Constraint);
-        this.registerModules(Stream.of(new BedPlates()), ModManager::addBedPlatesVersionConstraints);
         this.registerModules(Stream.of(new AntiBot()));
-        this.registerModules(Stream.of(new Triggerbot(), new HitSwap(), new AutoMace(), new AutoAnchor(), new WindCharge(), new CrystalAura(), new AutoTotem(), new ShieldBreaker(), new PearlCatch()), ModManager::addMinecraft1214Constraint);
-        this.registerModules(Stream.of(new NoFall(), new NoSlowdown(), new Speed(), new NoItemRelease(), new Timer()), ModManager::addModernMinecraftConstraint);
+        this.registerModules(Stream.of(new AutoMace(), new WindCharge(), new PearlCatch()), builder -> builder.addVersionConstraint(ForgeVersion.MC_1_21_0.n()));
+        this.registerModules(Stream.of(new AutoAnchor()), builder -> builder.addVersionConstraint(ForgeVersion.MC_1_16_5.n()));
+        this.registerModules(Stream.of(new Triggerbot(), new HitSwap(), new CrystalAura(), new AutoTotem(), new ShieldBreaker()), builder -> builder.addVersionConstraint(ForgeVersion.MC_1_12_2.n()));
+        this.registerModules(Stream.of(new NoFall(), new NoSlowdown(), new Speed()), ModManager::addModernMinecraftConstraint);
         this.registerTextGuiSettings();
         this.registerHudModules();
         if (preservedLegacyComponents == null) {
@@ -480,7 +481,7 @@ implements EventListener {
 
     private static void addBacktrackVersionConstraints(ModRegistrationBuilder modRegistrationBuilder) {
         // 26.3 encodes entity movement as VecDelta paths, which BackTrack cannot read yet.
-        modRegistrationBuilder.addVersionConstraint(ForgeVersion.MC_1_8_9.H()).addVersionConstraints(ForgeVersion.MC_1_21_4.n(), ForgeVersion.MC_26_3.b());
+        modRegistrationBuilder.addVersionConstraint(ForgeVersion.MC_26_3.b());
     }
 
     public void applyHudModuleStates(JsonObject enabledStates) {
@@ -611,9 +612,5 @@ implements EventListener {
 
     public ArrayList<Mod> getActiveModuleList() {
         return this.activeModuleList;
-    }
-
-    private static void addBedPlatesVersionConstraints(ModRegistrationBuilder modRegistrationBuilder) {
-        modRegistrationBuilder.addVersionConstraints(ForgeVersion.MC_1_7_10.N(), ForgeVersion.MC_1_20_6.b());
     }
 }

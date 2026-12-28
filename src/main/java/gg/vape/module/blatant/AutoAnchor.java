@@ -4,6 +4,7 @@ import gg.vape.Vape;
 import gg.vape.event.EventHandler;
 import gg.vape.event.impl.EventPreTick;
 import gg.vape.event.impl.EventRightClickMouse;
+import gg.vape.mapping.ItemMappingEntry;
 import gg.vape.module.Category;
 import gg.vape.module.Mod;
 import gg.vape.module.blatant.autoanchor.AnchorBlockHitTarget;
@@ -37,6 +38,7 @@ import gg.vape.wrapper.impl.Block;
 import gg.vape.wrapper.impl.BlockPos;
 import gg.vape.wrapper.impl.EntityPlayerSP;
 import gg.vape.wrapper.impl.EnumFacing;
+import gg.vape.wrapper.impl.ForgeVersion;
 import gg.vape.wrapper.impl.InventoryPlayer;
 import gg.vape.wrapper.impl.Item;
 import gg.vape.wrapper.impl.ItemStack;
@@ -343,13 +345,34 @@ extends Mod {
         RotationManager.INSTANCE.setController(this.rotationController);
     }
 
+    private boolean matchesItemName(ItemStack itemStack, String itemNameFragment) {
+        if (itemStack.isNull() || itemStack.getItem().isNull()) {
+            return false;
+        }
+        if (ForgeVersion.MC_1_21_0.d()) {
+            String itemName = itemStack.getItem().A();
+            return itemName != null && itemName.toLowerCase().contains(itemNameFragment);
+        }
+        ItemMappingEntry entry = Vape.INSTANCE.getItemStackResolver().resolve(itemStack);
+        if (entry != null) {
+            String key = entry.getResourceKey();
+            if (key != null && key.toLowerCase().contains(itemNameFragment)) {
+                return true;
+            }
+            String modernId = entry.getModernId();
+            if (modernId != null && modernId.toLowerCase().contains(itemNameFragment)) {
+                return true;
+            }
+        }
+        String fallbackName = itemStack.f();
+        return fallbackName != null && fallbackName.toLowerCase().contains(itemNameFragment);
+    }
+
     private int findHotbarSlot(String itemNameFragment) {
         InventoryPlayer inventoryPlayer = Minecraft.thePlayer().V$src$Lgg_vape_wrapper_impl_InventoryPlayer_$erqak6();
         for (int slot = 0; slot < 9; ++slot) {
-            String itemName;
-            Item item;
             ItemStack itemStack = inventoryPlayer.c(slot);
-            if (itemStack.isNull() || (item = itemStack.getItem()).isNull() || (itemName = item.A()) == null || !itemName.toLowerCase().contains(itemNameFragment)) continue;
+            if (!this.matchesItemName(itemStack, itemNameFragment)) continue;
             return slot;
         }
         return -1;
@@ -432,15 +455,7 @@ extends Mod {
 
     private boolean isHoldingAnchor(InventoryPlayer inventory) {
         ItemStack itemStack = inventory.c(inventory.v());
-        if (itemStack.isNull()) {
-            return false;
-        }
-        Item item = itemStack.getItem();
-        if (item.isNull()) {
-            return false;
-        }
-        String itemName = item.A();
-        return itemName != null && itemName.toLowerCase().contains("respawn_anchor");
+        return this.matchesItemName(itemStack, "respawn_anchor");
     }
 
     private Vec3 findBestAnchorFace(EntityPlayerSP player, BlockData obstruction) {

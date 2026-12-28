@@ -51,15 +51,24 @@ extends Mapping {
     }
 
     public int getDeltaX(Object packet) {
-        return ForgeVersion.MC_1_16_5.d() ? this.deltaXField.getShort(packet) : this.getDeltaXMethod.invokeByte(packet, new Object[0]);
+        if (ForgeVersion.MC_1_16_5.d()) {
+            return this.deltaXField.getShort(packet);
+        }
+        return ForgeVersion.MC_1_12_2.d() ? this.getDeltaXMethod.invokeInt(packet, new Object[0]) : this.getDeltaXMethod.invokeByte(packet, new Object[0]);
     }
 
     public int getDeltaY(Object packet) {
-        return ForgeVersion.MC_1_16_5.d() ? this.deltaYField.getShort(packet) : this.getDeltaYMethod.invokeByte(packet, new Object[0]);
+        if (ForgeVersion.MC_1_16_5.d()) {
+            return this.deltaYField.getShort(packet);
+        }
+        return ForgeVersion.MC_1_12_2.d() ? this.getDeltaYMethod.invokeInt(packet, new Object[0]) : this.getDeltaYMethod.invokeByte(packet, new Object[0]);
     }
 
     public int getDeltaZ(Object packet) {
-        return ForgeVersion.MC_1_16_5.d() ? this.deltaZField.getShort(packet) : this.getDeltaZMethod.invokeByte(packet, new Object[0]);
+        if (ForgeVersion.MC_1_16_5.d()) {
+            return this.deltaZField.getShort(packet);
+        }
+        return ForgeVersion.MC_1_12_2.d() ? this.getDeltaZMethod.invokeInt(packet, new Object[0]) : this.getDeltaZMethod.invokeByte(packet, new Object[0]);
     }
 
     public Object getEntity(Object packet, Object world) {

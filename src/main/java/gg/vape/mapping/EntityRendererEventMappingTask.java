@@ -1,6 +1,7 @@
 package gg.vape.mapping;
 
 import gg.vape.Vape;
+import gg.vape.event.EventBus;
 import gg.vape.event.impl.EventEntityRendererMouseUpdate;
 import gg.vape.event.impl.EventMouseOverUpdate;
 import gg.vape.event.impl.EventPostEntityRendererMouseUpdate;
@@ -17,6 +18,7 @@ import gg.vape.mapping.MappingMethod;
 import gg.vape.mapping.expr.EventFogDensityInjectionExprEditor;
 import gg.vape.mapping.expr.EventRender2DInjectionExprEditor;
 import gg.vape.mapping.expr.EventRender2DStaticCallbackExprEditor;
+import gg.vape.mapping.expr.MethodCallInjectionExprEditor;
 import gg.vape.runtime.NativeBridge;
 import gg.vape.wrapper.impl.ForgeVersion;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -48,6 +50,9 @@ extends JavassistMappingTask {
             this.c(Vape.INSTANCE.getMappings().RY.a, EventPreEntityRendererMouseUpdate.class, "");
             this.k(Vape.INSTANCE.getMappings().RY.a, EventPostEntityRendererMouseUpdate.class, "");
         }
+        if (ForgeVersion.MC_1_16_5.d() && ForgeVersion.MC_1_21_11.v()) {
+            this.J(this::hookCameraSetup);
+        }
         if (ForgeVersion.MC_26_1.v() && Vape.INSTANCE.getMappings().RY.k != null && !Vape.INSTANCE.getMappings().RY.k.hasResolutionFailed()) {
             this.k(Vape.INSTANCE.getMappings().RY.k, EventMouseOverUpdate.class, "$1");
         }
@@ -67,6 +72,17 @@ extends JavassistMappingTask {
         AtomicBoolean atomicBoolean = new AtomicBoolean(false);
         CtBehavior ctBehavior = this.F(Vape.INSTANCE.getMappings().RY.J);
         ctBehavior.instrument(new EventRender2DInjectionExprEditor(this, string, atomicBoolean));
+    }
+
+    /** 1.21.1 has no updateCamera method, so fire right after Camera.setup instead. */
+    private Object hookCameraSetup() throws CannotCompileException {
+        EntityRendererEventMappingTask.p(EventEntityRendererMouseUpdate.class);
+        String event = EventEntityRendererMouseUpdate.class.getName();
+        String fire = EventBus.getFireMethod(EventEntityRendererMouseUpdate.class).getName();
+        this.F(Vape.INSTANCE.getMappings().RY.a).instrument(new MethodCallInjectionExprEditor(
+                this, Vape.INSTANCE.getMappings().RY.x,
+                "{ $_ = $proceed($$); new " + event + "($5)." + fire + "(); }"));
+        return null;
     }
 
     private Object lambda$create$0() throws CannotCompileException, NotFoundException {

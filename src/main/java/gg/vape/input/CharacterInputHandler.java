@@ -24,10 +24,10 @@ implements InputEventHandler {
                 return false;
             }
         }
-        // Backspace is dispatched from the key-down handler so Linux does not
-        // depend on a separate character event. Consume a duplicate character
-        // event without editing the text a second time.
-        if (controlCharacter == '\b') {
+        // Backspace, Tab and Enter are dispatched from the key-down handler
+        // because GLFW sends no character event for them. Consume a duplicate
+        // character event without handling the key a second time.
+        if (controlCharacter == '\b' || controlCharacter == '\t' || controlCharacter == '\r') {
             return !ClientSettings.INSTANCE.inputEnabled;
         }
         GuiKeyTypedDispatcher.dispatch(typedCharacter, controlCharacter);

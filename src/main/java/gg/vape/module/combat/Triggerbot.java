@@ -181,7 +181,10 @@ extends Mod {
             return true;
         }
         HitSwap hitSwap = Vape.INSTANCE.getModManager().getMod(HitSwap.class);
-        if (!hitSwap.isEnabled()) {
+        if (hitSwap == null || !hitSwap.isEnabled()) {
+            if (MappedClasses.zx == null) {
+                return false;
+            }
             ItemStack mainHandItem = Minecraft.thePlayer().i(EnumHand.mainHand());
             return mainHandItem.isNotNull() && mainHandItem.getItem().isInstance(MappedClasses.zx)
                     && RotationUtil.u(Minecraft.thePlayer());

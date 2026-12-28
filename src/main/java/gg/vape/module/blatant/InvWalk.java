@@ -66,7 +66,10 @@ extends Mod {
         if (!(Minecraft.currentScreen().isInstance(MappedClasses.Ft) && Minecraft.currentScreen().isInstance(MappedClasses.YS) || !this.inventoryOnly.getEffectiveValue().booleanValue())) {
             return false;
         }
-        return !Minecraft.currentScreen().isInstance(MappedClasses.qo);
+        if (Minecraft.currentScreen().isInstance(MappedClasses.qo)) {
+            return false;
+        }
+        return MappedClasses.n == null || !Minecraft.currentScreen().isInstance(MappedClasses.n);
     }
 
     @Override

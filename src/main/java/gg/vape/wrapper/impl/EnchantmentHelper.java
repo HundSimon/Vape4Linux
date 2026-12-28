@@ -104,7 +104,7 @@ extends Wrapper {
     }
 
     public static int e(String string, ItemStack itemStack) {
-        if (!ForgeVersion.MC_1_21_4.d()) {
+        if (!ForgeVersion.MC_1_21_0.d()) {
             return 0;
         }
         Optional<Holder> optional = EnchantmentUtil.K(string);

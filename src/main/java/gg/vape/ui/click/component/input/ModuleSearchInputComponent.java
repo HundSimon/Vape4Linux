@@ -12,7 +12,7 @@ public class ModuleSearchInputComponent
 extends TextInputComponentBase {
     private ClientSettingsSearchFrameHeader clientSettingsHeader;
     private ModuleSearchFrameHeader moduleSearchHeader;
-    private int previousQueryLength = 0;
+    private String previousQuery = "";
 
     @Override
     public double x() {
@@ -50,11 +50,11 @@ extends TextInputComponentBase {
 
     @Override
     public void u() {
-        int n;
-        if (this.V$src$Z$1xhop3l() && this.moduleSearchHeader != null && (n = this.getText().length()) != this.previousQueryLength) {
+        String query = this.getText();
+        if (this.V$src$Z$1xhop3l() && this.moduleSearchHeader != null && !query.equals(this.previousQuery)) {
             this.moduleSearchHeader.l$src$V$11ec2hr();
             this.moduleSearchHeader.K$src$V$10w6uwu();
-            this.previousQueryLength = n;
+            this.previousQuery = query;
         }
     }
 

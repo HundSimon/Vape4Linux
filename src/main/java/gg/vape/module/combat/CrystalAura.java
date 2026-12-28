@@ -22,13 +22,16 @@ import gg.vape.utils.math.NumericMathUtil;
 import gg.vape.value.ModeValue;
 import gg.vape.wrapper.impl.AxisAlignedBB;
 import gg.vape.wrapper.impl.BlockState;
+import gg.vape.wrapper.impl.Enchantment;
 import gg.vape.wrapper.impl.EnchantmentHelper;
 import gg.vape.wrapper.impl.Enchantments;
 import gg.vape.wrapper.impl.Entity;
 import gg.vape.wrapper.impl.EntityLiving;
 import gg.vape.wrapper.impl.EntityLivingBase;
+import gg.vape.wrapper.impl.EntityPlayer;
 import gg.vape.wrapper.impl.EntityPlayerSP;
 import gg.vape.wrapper.impl.ForgeVersion;
+import gg.vape.wrapper.impl.ItemArmor;
 import gg.vape.wrapper.impl.ItemStack;
 import gg.vape.wrapper.impl.MonsterAttributesBridge;
 import gg.vape.wrapper.impl.PotionRegistry;
@@ -173,7 +176,26 @@ extends Mod {
     }
 
     protected float applyArmorReduction(EntityPlayerSP player, float damage) {
-        return CrystalAura.reduceDamageByArmor(damage, (float)player.o(MonsterAttributesBridge.L()), (float)player.o(MonsterAttributesBridge.m$src$Lgg_vape_wrapper_impl_Holder_$1lgjxui()));
+        if (ForgeVersion.MC_1_20_6.d()) {
+            return CrystalAura.reduceDamageByArmor(damage, (float)player.o(MonsterAttributesBridge.L()), (float)player.o(MonsterAttributesBridge.m$src$Lgg_vape_wrapper_impl_Holder_$1lgjxui()));
+        }
+        if (ForgeVersion.MC_1_16_5.d()) {
+            return CrystalAura.reduceDamageByArmor(damage, (float)player.z(MonsterAttributesBridge.K()), (float)player.z(MonsterAttributesBridge.H()));
+        }
+        float armor = 0.0f;
+        float toughness = 0.0f;
+        Object[] armorItems = player.V$src$Lgg_vape_wrapper_impl_InventoryPlayer_$erqak6().i();
+        if (armorItems != null) {
+            for (Object armorObj : armorItems) {
+                if (armorObj == null) continue;
+                ItemStack stack = new ItemStack(armorObj);
+                if (stack.isNull() || MappedClasses.qU == null || !stack.getItem().isInstance(MappedClasses.qU)) continue;
+                ItemArmor itemArmor = new ItemArmor(stack.getItem().getObject());
+                armor += (float)itemArmor.b$src$I$1fmozr4();
+                toughness += (float)itemArmor.S();
+            }
+        }
+        return CrystalAura.reduceDamageByArmor(damage, armor, toughness);
     }
 
     public float calculateRawExplosionDamage(float explosionDiameter, double normalizedDistance, float blockDensity) {
@@ -278,13 +300,34 @@ extends Mod {
 
     public static float getBlastProtectionLevel(EntityLivingBase entity) {
         int protectionLevel = 0;
-        int generalProtection = EnchantmentHelper.a(Enchantments.c(), new EntityLiving(entity.getObject()));
-        if (generalProtection > 0) {
-            protectionLevel += generalProtection;
+        if (ForgeVersion.MC_1_21_0.d()) {
+            int generalProtection = EnchantmentHelper.a(Enchantments.c(), new EntityLiving(entity.getObject()));
+            if (generalProtection > 0) {
+                protectionLevel += generalProtection;
+            }
+            int blastProtection = EnchantmentHelper.a(Enchantments.N(), new EntityLiving(entity.getObject()));
+            if (blastProtection > 0) {
+                protectionLevel += 2 * blastProtection;
+            }
+            return protectionLevel;
         }
-        int blastProtection = EnchantmentHelper.a(Enchantments.N(), new EntityLiving(entity.getObject()));
-        if (blastProtection > 0) {
-            protectionLevel += 2 * blastProtection;
+        if (entity.isInstance(MappedClasses.Yl)) {
+            Object[] armorItems = new EntityPlayer(entity.getObject()).V$src$Lgg_vape_wrapper_impl_InventoryPlayer_$erqak6().i();
+            if (armorItems != null) {
+                Enchantment protection = Enchantment.protection();
+                Enchantment blastProtection = Enchantment.blastProtection();
+                for (Object armorObj : armorItems) {
+                    if (armorObj == null) continue;
+                    ItemStack stack = new ItemStack(armorObj);
+                    if (stack.isNull()) continue;
+                    if (protection != null && protection.isNotNull()) {
+                        protectionLevel += EnchantmentHelper.q(protection.getId(), stack);
+                    }
+                    if (blastProtection != null && blastProtection.isNotNull()) {
+                        protectionLevel += 2 * EnchantmentHelper.q(blastProtection.getId(), stack);
+                    }
+                }
+            }
         }
         return protectionLevel;
     }

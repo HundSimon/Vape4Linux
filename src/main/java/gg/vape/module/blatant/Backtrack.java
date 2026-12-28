@@ -243,15 +243,13 @@ extends Mod {
             if (packetState != null) {
                 packetState.applyAbsolutePacket(entityPacket);
             } else {
-                packetState = new BacktrackPacketState(
-                        entityPacket.getX(), entityPacket.getY(), entityPacket.getZ());
+                packetState = BacktrackPacketState.fromAbsolutePacket(entityPacket);
                 this.entityPacketStates.put(entityId, packetState);
             }
         } else {
             if (packet.isInstance(MappedClasses.uW)) {
                 SPacketEntityTeleport teleportPacket = new SPacketEntityTeleport(packet);
-                this.entityPacketStates.put(teleportPacket.getEntityId(), new BacktrackPacketState(
-                        teleportPacket.getX(), teleportPacket.getY(), teleportPacket.getZ()));
+                this.entityPacketStates.put(teleportPacket.getEntityId(), BacktrackPacketState.fromTeleportPacket(teleportPacket));
                 return null;
             }
             if (packet.isInstance(MappedClasses.Yv)) {
@@ -357,7 +355,7 @@ extends Mod {
             return;
         }
         List<Packet> packets;
-        if (ForgeVersion.MC_1_21_4.d() && receivedPacket.isInstance(MappedClasses.ue)) {
+        if (ForgeVersion.MC_1_20_6.d() && receivedPacket.isInstance(MappedClasses.ue)) {
             BacktrackPacketQueueEntry bundledPacket = new BacktrackPacketQueueEntry(receivedPacket);
             packets = bundledPacket.getPackets();
         } else {

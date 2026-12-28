@@ -530,11 +530,11 @@ extends SubModule<CrystalAura> {
                 return;
             }
             Packet packet = eventPacketSend.getPacket();
-            if (packet.isInstance(MappedClasses.Fa)) {
+            if (UseEntityPacketBridge.isUseEntityPacket(packet)) {
                 UseEntityPacketBridge useEntityPacket = new UseEntityPacketBridge(packet.getObject());
                 Entity attackedEntity = useEntityPacket.getEntity(world);
                 boolean attackedCrystal = attackedEntity.isNotNull() && attackedEntity.isInstance(MappedClasses.Ze);
-                if (useEntityPacket.getAction().equals(CPacketUseEntity.attack()) && this.state == CrystalAuraActionState.BREAKING_CRYSTAL && attackedCrystal) {
+                if (useEntityPacket.isAttack() && this.state == CrystalAuraActionState.BREAKING_CRYSTAL && attackedCrystal) {
                     if (((ModeSelection)this.optimizationMode.getValue()).equals(this.predictMode) && !Minecraft.V()) {
                         this.pendingRemoveEntityId = attackedEntity.S();
                     }
@@ -549,10 +549,10 @@ extends SubModule<CrystalAura> {
             return;
         }
         Packet packet = eventPacketSend.getPacket();
-        if (packet.isInstance(MappedClasses.Fa)) {
+        if (UseEntityPacketBridge.isUseEntityPacket(packet)) {
             UseEntityPacketBridge useEntityPacket = new UseEntityPacketBridge(packet.getObject());
             Entity attackedEntity = useEntityPacket.getEntity(eventPacketSend.getWorld());
-            if (this.state == CrystalAuraActionState.BREAKING_CRYSTAL) {
+            if (useEntityPacket.isAttack() && this.state == CrystalAuraActionState.BREAKING_CRYSTAL) {
                 if (attackedEntity.isNotNull() && !Minecraft.V()) {
                     this.pendingRemoveEntityId = attackedEntity.S();
                 }

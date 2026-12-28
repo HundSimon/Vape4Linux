@@ -9,15 +9,17 @@ public class ClientSettingsSearchFrameHeaderInputChangeListener
 implements GuiKeyTypedListener {
     final ClientSettingsSearchFrameHeader W;
     final ClientSettingsSearchFrame y;
+    private String previousText = "";
 
 
     @Override
     public void onKeyTyped(char c, int n) {
-        if (ClientSettingsSearchFrameHeader.b(this.W) != ClientSettingsSearchFrameHeader.j(this.W).getText().length()) {
+        String text = ClientSettingsSearchFrameHeader.j(this.W).getText();
+        if (!text.equals(this.previousText)) {
+            this.previousText = text;
             this.y.rebuildContent();
             ClientSettings.activeTooltips = null;
         }
-        ClientSettingsSearchFrameHeader.L(this.W, ClientSettingsSearchFrameHeader.j(this.W).getText().length());
     }
 
     public ClientSettingsSearchFrameHeaderInputChangeListener(ClientSettingsSearchFrameHeader clientSettingsSearchFrameHeader, ClientSettingsSearchFrame clientSettingsSearchFrame) {

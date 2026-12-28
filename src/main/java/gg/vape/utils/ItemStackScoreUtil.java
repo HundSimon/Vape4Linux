@@ -477,7 +477,7 @@ public class ItemStackScoreUtil {
         if (MappedClasses.YP != null) {
             return item.isInstance(MappedClasses.YP);
         }
-        return item.isNotNull() && ItemStackScoreUtil.g(item);
+        return item.isNotNull() && ItemStackScoreUtil.T(item);
     }
 
     public static boolean g(Item item) {

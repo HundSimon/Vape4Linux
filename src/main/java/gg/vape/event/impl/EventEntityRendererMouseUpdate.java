@@ -11,6 +11,10 @@ extends EventEntityRendererMouseUpdateBase {
         this.partialTicks = new DeltaTracker(deltaTrackerHandle).getGameTimeDeltaPartialTick(true);
     }
 
+    public EventEntityRendererMouseUpdate(float partialTicks) {
+        this.partialTicks = partialTicks;
+    }
+
     public float getPartialTicks() {
         return this.partialTicks;
     }

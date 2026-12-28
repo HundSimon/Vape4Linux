@@ -10,6 +10,13 @@ extends Packet {
         return SPacketEntity.vapeInstance.getMappingsMapperCompat().qR.getZ(this.I);
     }
 
+    public double getDoubleZ() {
+        if (ForgeVersion.MC_1_21_4.d()) {
+            return this.getChange().getPosition().getZ();
+        }
+        return SPacketEntity.vapeInstance.getMappingsMapperCompat().qR.getDoubleZ(this.I);
+    }
+
     public SPacketEntity(Object handle) {
         super(handle);
     }
@@ -20,6 +27,13 @@ extends Packet {
             return (int)change.getPosition().getX();
         }
         return SPacketEntity.vapeInstance.getMappingsMapperCompat().qR.getX(this.I);
+    }
+
+    public double getDoubleX() {
+        if (ForgeVersion.MC_1_21_4.d()) {
+            return this.getChange().getPosition().getX();
+        }
+        return SPacketEntity.vapeInstance.getMappingsMapperCompat().qR.getDoubleX(this.I);
     }
 
     public byte getYaw() {
@@ -36,6 +50,13 @@ extends Packet {
             return (int)change.getPosition().getY();
         }
         return SPacketEntity.vapeInstance.getMappingsMapperCompat().qR.getY(this.I);
+    }
+
+    public double getDoubleY() {
+        if (ForgeVersion.MC_1_21_4.d()) {
+            return this.getChange().getPosition().getY();
+        }
+        return SPacketEntity.vapeInstance.getMappingsMapperCompat().qR.getDoubleY(this.I);
     }
 
     public byte getPitch() {

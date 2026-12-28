@@ -10,6 +10,10 @@ extends Packet {
         return SPacketEntityTeleport.vapeInstance.getMappings().qH.getZ(this.I);
     }
 
+    public double getDoubleZ() {
+        return SPacketEntityTeleport.vapeInstance.getMappings().qH.getDoubleZ(this.I);
+    }
+
     public byte getYaw() {
         return SPacketEntityTeleport.vapeInstance.getMappings().qH.getYaw(this.I);
     }
@@ -22,11 +26,19 @@ extends Packet {
         return SPacketEntityTeleport.vapeInstance.getMappings().qH.getY(this.I);
     }
 
+    public double getDoubleY() {
+        return SPacketEntityTeleport.vapeInstance.getMappings().qH.getDoubleY(this.I);
+    }
+
     public int getEntityId() {
         return SPacketEntityTeleport.vapeInstance.getMappings().qH.getEntityId(this.I);
     }
 
     public int getX() {
         return SPacketEntityTeleport.vapeInstance.getMappings().qH.getX(this.I);
+    }
+
+    public double getDoubleX() {
+        return SPacketEntityTeleport.vapeInstance.getMappings().qH.getDoubleX(this.I);
     }
 }

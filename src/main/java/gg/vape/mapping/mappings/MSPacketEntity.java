@@ -21,6 +21,16 @@ extends Mapping {
     }
 
     public int getX(Object packet) {
+        if (ForgeVersion.MC_1_12_2.d()) {
+            return (int)this.xField.getDouble(packet);
+        }
+        return this.xField.getInt(packet);
+    }
+
+    public double getDoubleX(Object packet) {
+        if (ForgeVersion.MC_1_12_2.d()) {
+            return this.xField.getDouble(packet);
+        }
         return this.xField.getInt(packet);
     }
 
@@ -29,10 +39,30 @@ extends Mapping {
     }
 
     public int getY(Object packet) {
+        if (ForgeVersion.MC_1_12_2.d()) {
+            return (int)this.yField.getDouble(packet);
+        }
+        return this.yField.getInt(packet);
+    }
+
+    public double getDoubleY(Object packet) {
+        if (ForgeVersion.MC_1_12_2.d()) {
+            return this.yField.getDouble(packet);
+        }
         return this.yField.getInt(packet);
     }
 
     public int getZ(Object packet) {
+        if (ForgeVersion.MC_1_12_2.d()) {
+            return (int)this.zField.getDouble(packet);
+        }
+        return this.zField.getInt(packet);
+    }
+
+    public double getDoubleZ(Object packet) {
+        if (ForgeVersion.MC_1_12_2.d()) {
+            return this.zField.getDouble(packet);
+        }
         return this.zField.getInt(packet);
     }
 
@@ -71,9 +101,10 @@ extends Mapping {
             this.pitchField = this.J("xRot", true, Byte.TYPE);
         } else {
             this.entityIdField = this.J("entityId", true, Integer.TYPE);
-            this.xField = this.J("posX", true, Integer.TYPE);
-            this.yField = this.J("posY", true, Integer.TYPE);
-            this.zField = this.J("posZ", true, Integer.TYPE);
+            Class coordType = ForgeVersion.MC_1_12_2.d() ? Double.TYPE : Integer.TYPE;
+            this.xField = this.J("posX", true, coordType);
+            this.yField = this.J("posY", true, coordType);
+            this.zField = this.J("posZ", true, coordType);
             this.yawField = this.J("yaw", true, Byte.TYPE);
             this.pitchField = this.J("pitch", true, Byte.TYPE);
         }

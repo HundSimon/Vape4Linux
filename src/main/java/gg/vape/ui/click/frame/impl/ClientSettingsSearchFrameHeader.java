@@ -22,7 +22,6 @@ import java.awt.Color;
 public class ClientSettingsSearchFrameHeader
 extends FrameHeaderComponent {
     private final IconButtonComponent G;
-    private int Q;
     private final IconButtonComponent v;
     private final ModuleSearchInputComponent o;
     private boolean i;
@@ -35,7 +34,6 @@ extends FrameHeaderComponent {
         if (CloseableFrameHeaderComponent.A$src$AI$cq4488() != null) {
             this.o = new ClientSettingsSearchInputComponent(this, this);
             this.i = false;
-            this.Q = 0;
             ModuleNameSuggestionProvider moduleNameSuggestionProvider = new ModuleNameSuggestionProvider(true);
             moduleNameSuggestionProvider.setComparator(null);
             this.o.setSuggestionProvider(moduleNameSuggestionProvider);
@@ -52,7 +50,6 @@ extends FrameHeaderComponent {
         }
         this.o = new ClientSettingsSearchInputComponent(this, this);
         this.i = false;
-        this.Q = 0;
         ModuleNameSuggestionProvider moduleNameSuggestionProvider = new ModuleNameSuggestionProvider(true);
         moduleNameSuggestionProvider.setComparator(null);
         this.o.setSuggestionProvider(moduleNameSuggestionProvider);
@@ -141,17 +138,8 @@ extends FrameHeaderComponent {
         }
     }
 
-    public static int b(ClientSettingsSearchFrameHeader clientSettingsSearchFrameHeader) {
-        return clientSettingsSearchFrameHeader.Q;
-    }
-
     private static Exception a(Exception exception) {
         return exception;
-    }
-
-    public static int L(ClientSettingsSearchFrameHeader clientSettingsSearchFrameHeader, int n) {
-        clientSettingsSearchFrameHeader.Q = n;
-        return clientSettingsSearchFrameHeader.Q;
     }
 
     public static ModuleSearchInputComponent j(ClientSettingsSearchFrameHeader clientSettingsSearchFrameHeader) {

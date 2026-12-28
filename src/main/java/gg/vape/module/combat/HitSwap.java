@@ -300,7 +300,7 @@ extends Mod {
             return false;
         }
         Item item = itemStack.getItem();
-        if (item.isInstance(MappedClasses.zx)) {
+        if (MappedClasses.zx != null && item.isInstance(MappedClasses.zx)) {
             if (!requireConfiguredEnchantment) {
                 return true;
             }

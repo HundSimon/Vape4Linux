@@ -497,6 +497,7 @@ extends Mod {
         float previousAlphaReference = OpenGlBackendHolder.backend.getFloat(3010);
         OpenGlBackendHolder.backend.setAlphaFunction(516, 0.0f);
         if (INSTANCE.isInputEnabled()) {
+            RenderUtils.resetClip();
             OpenGlBackendHolder.backend.pushMatrix();
             double guiScale = Vape.INSTANCE.getClientSettings().getGuiScaleFactor();
             OpenGlBackendHolder.backend.scale(guiScale, guiScale, guiScale);
@@ -752,6 +753,7 @@ extends Mod {
 
     public void renderGui() {
         try {
+            RenderUtils.resetClip();
             GuiRenderPrimitives.Y();
             RenderUtils.g();
             RenderUtils.C();

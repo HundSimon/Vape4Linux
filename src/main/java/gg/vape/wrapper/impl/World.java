@@ -234,7 +234,7 @@ extends Wrapper {
     }
 
     public RegistryAccess e() {
-        if (ForgeVersion.MC_1_21_4.d()) {
+        if (ForgeVersion.MC_1_21_0.d()) {
             return new RegistryAccess(World.vapeInstance.getMappings().Cy.u(this.I));
         }
         throw new UnsupportedOperationException("unavailable in this version");
@@ -245,7 +245,10 @@ extends Wrapper {
     }
 
     public LevelEntityGetter getEntityGetter() {
-        return new LevelEntityGetter(World.vapeInstance.getMappings().Cy.getEntityGetter(this.I));
+        if (ForgeVersion.MC_1_17.d()) {
+            return new LevelEntityGetter(World.vapeInstance.getMappings().Cy.getEntityGetter(this.I));
+        }
+        return LevelEntityGetter.fromWorld(this);
     }
 
     public BlockState getBlockState(BlockPos blockPos) {

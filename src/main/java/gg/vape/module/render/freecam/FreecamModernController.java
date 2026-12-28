@@ -20,6 +20,7 @@ import gg.vape.utils.MathUtil;
 import gg.vape.wrapper.impl.ActiveRenderInfo;
 import gg.vape.wrapper.impl.EntityOtherPlayerMP;
 import gg.vape.wrapper.impl.EntityPlayerSP;
+import gg.vape.wrapper.impl.ForgeVersion;
 import gg.vape.wrapper.impl.GameProfile;
 import gg.vape.wrapper.impl.KeyBinding;
 import gg.vape.wrapper.impl.Minecraft;
@@ -29,6 +30,11 @@ import java.util.UUID;
 
 public class FreecamModernController
 extends FreecamController<Freecam> {
+    /**
+     * Before 1.21.11 the game picks the targeted block while rendering, so
+     * turning the player for the camera's sake would aim it somewhere else.
+     */
+    private static final boolean TURNS_CAMERA_DIRECTLY = ForgeVersion.MC_1_16_5.d() && ForgeVersion.MC_1_21_11.v();
     private float cameraPitch;
     private float savedPrevRenderYaw;
     private float savedRenderYaw;
@@ -56,7 +62,8 @@ extends FreecamController<Freecam> {
 
     private void syncMouseHelper() {
         EntityPlayerSP player = Minecraft.thePlayer();
-        if (player.isNull()) {
+        // The bobbing state is only a separate object from 1.21.10.
+        if (player.isNull() || ForgeVersion.MC_1_21_10.v()) {
             return;
         }
         player.getFreecamPlayerBridge().resetBobbingState();
@@ -284,6 +291,9 @@ extends FreecamController<Freecam> {
         double renderY = this.prevPosY + (this.posY - this.prevPosY) * (double)partialTicks;
         double renderZ = this.prevPosZ + (this.posZ - this.prevPosZ) * (double)partialTicks;
         activeRenderInfo.g(Vec3.create(renderX, renderY, renderZ));
+        if (TURNS_CAMERA_DIRECTLY) {
+            activeRenderInfo.setRotation(this.cameraYaw, this.cameraPitch);
+        }
     }
 
     @EventHandler
@@ -306,7 +316,7 @@ extends FreecamController<Freecam> {
 
     @EventHandler
     public void onPreEntityRendererMouseUpdate(EventPreEntityRendererMouseUpdate event) {
-        if (!this.active) {
+        if (!this.active || TURNS_CAMERA_DIRECTLY) {
             return;
         }
         this.applyCameraToPlayer();
@@ -364,6 +374,9 @@ extends FreecamController<Freecam> {
         this.lastMouseY = Minecraft.s().b();
         this.active = true;
         this.module.initializationPending = false;
+        if (ForgeVersion.MC_1_21_0.L()) {
+            releaseMovementKeys();
+        }
     }
 
     private void restoreViewBobbing() {
@@ -398,9 +411,33 @@ extends FreecamController<Freecam> {
         this.module.disableRequested = false;
     }
 
+    private static KeyBinding[] movementKeys() {
+        return new KeyBinding[]{
+                Minecraft.gameSettings().Y(),
+                Minecraft.gameSettings().s(),
+                Minecraft.gameSettings().x$src$Lgg_vape_wrapper_impl_KeyBinding_$1cf7isg(),
+                Minecraft.gameSettings().g$src$Lgg_vape_wrapper_impl_KeyBinding_$qqn5n3(),
+                Minecraft.gameSettings().O(),
+                Minecraft.gameSettings().d$src$Lgg_vape_wrapper_impl_KeyBinding_$adn2z0(),
+                Minecraft.gameSettings().r()
+        };
+    }
+
     private boolean isMovementKey(Object keyBindingHandle) {
         KeyBinding keyBinding = new KeyBinding(keyBindingHandle);
-        return keyBinding.equals(Minecraft.gameSettings().Y()) || keyBinding.equals(Minecraft.gameSettings().s()) || keyBinding.equals(Minecraft.gameSettings().x$src$Lgg_vape_wrapper_impl_KeyBinding_$1cf7isg()) || keyBinding.equals(Minecraft.gameSettings().g$src$Lgg_vape_wrapper_impl_KeyBinding_$qqn5n3()) || keyBinding.equals(Minecraft.gameSettings().O()) || keyBinding.equals(Minecraft.gameSettings().d$src$Lgg_vape_wrapper_impl_KeyBinding_$adn2z0()) || keyBinding.equals(Minecraft.gameSettings().r());
+        for (KeyBinding movementKey : movementKeys()) {
+            if (keyBinding.equals(movementKey)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A key already held when Freecam starts would keep the body jumping or sneaking. */
+    private static void releaseMovementKeys() {
+        for (KeyBinding movementKey : movementKeys()) {
+            movementKey.setCancelled(false);
+        }
     }
 
     private void applyMovementInput() {
@@ -429,7 +466,9 @@ extends FreecamController<Freecam> {
         movementInput.M(strafe);
         movementInput.V(false);
         movementInput.setCancelled(false);
-        movementInput.getFreecamInput().setSprinting(false);
+        if (ForgeVersion.MC_1_21_4.d()) {
+            movementInput.getFreecamInput().setSprinting(false);
+        }
         entityPlayerSP.M(forward);
         entityPlayerSP.k$src$V$5315b7(strafe);
         entityPlayerSP.R(false);

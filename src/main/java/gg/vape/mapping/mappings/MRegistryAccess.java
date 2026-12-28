@@ -3,6 +3,7 @@ package gg.vape.mapping.mappings;
 import gg.vape.mapping.MappedClasses;
 import gg.vape.mapping.Mapping;
 import gg.vape.mapping.MappingMethod;
+import gg.vape.wrapper.impl.ForgeVersion;
 
 public class MRegistryAccess
 extends Mapping {
@@ -25,7 +26,8 @@ extends Mapping {
 
     public MRegistryAccess() {
         super(MappedClasses.Fd);
-        this.lookupOrThrowMethod = this.Y(LOOKUP_OR_THROW_METHOD_NAME, true, MappedClasses.Fk, new Class[]{MappedClasses.qB});
+        String methodName = ForgeVersion.MC_1_21_4.d() ? LOOKUP_OR_THROW_METHOD_NAME : "registryOrThrow";
+        this.lookupOrThrowMethod = this.Y(methodName, true, MappedClasses.Fk, new Class[]{MappedClasses.qB});
     }
 
     public Object lookupOrThrow(Object registryAccess, Object resourceKey) {
